@@ -1,0 +1,50 @@
+.rank-badge {
+  position: fixed;
+  top: 1.25rem;
+  left: 1.5rem;
+  z-index: 20;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  padding: 0.6rem 0.9rem;
+  min-width: 9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.rank-badge__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.9rem;
+}
+
+.rank-badge__name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #1f2937;
+}
+
+.rank-badge__score {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #92400e;
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-badge__bar-track {
+  width: 100%;
+  height: 0.35rem;
+  border-radius: 999px;
+  background: #e5e7eb;
+  overflow: hidden;
+}
+
+.rank-badge__bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #d97706;
+  transition: width 0.3s ease;
+}

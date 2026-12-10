@@ -8,6 +8,7 @@ import { useTimer } from "../hooks/useTimer";
 import { writeStoredLevel } from "../hooks/useShapeLevel";
 import { addChaosPoint, barycentricToColor } from "../lib/chaosGame";
 import { readProgress, writeProgress, clearProgress } from "../lib/puzzleProgress";
+import { addScore, pointsForPuzzle } from "../lib/score";
 import "./PuzzleViewer.css";
 
 interface PuzzleViewerProps {
@@ -162,6 +163,7 @@ function PuzzleViewerInner({
       writeStoredLevel(shape, level + 1);
       const point = addChaosPoint(shape);
       setCompletionColor(barycentricToColor(point));
+      addScore(pointsForPuzzle(puzzle.shape, puzzle.size));
       // No longer "in progress" once solved -- the shape's unlocked level
       // and the chaos point already capture that this puzzle is done.
       clearProgress(shape, level);

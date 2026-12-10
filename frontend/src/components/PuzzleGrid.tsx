@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { GridLayout } from "../lib/layout";
 
 export interface PuzzleGridProps {
@@ -29,6 +30,51 @@ function withAlpha(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+function clamp255(n: number): number {
+  return Math.max(0, Math.min(255, Math.round(n)));
+}
+
+/** Blends a hex color toward white (positive `amount`) or black (negative
+ * `amount`) by the given fraction -- e.g. shade(color, 0.15) is 15%
+ * lighter, shade(color, -0.15) is 15% darker. */
+function shade(hex: string, amount: number): string {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  const target = amount >= 0 ? 255 : 0;
+  const frac = Math.abs(amount);
+  const toHex = (c: number) => clamp255(c + (target - c) * frac).toString(16).padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+/** Maps each distinct clue direction to the color its (non-highlighted)
+ * clue shapes render in. Squares only ever have 2 directions (rows and
+ * columns), which already read unambiguously, so they're left exactly as
+ * the shape's plain accent color. Triangles and hexagons have 3 (their
+ * "x"/"y"/"z" cube-coordinate axes), which can be hard to tell apart at a
+ * glance -- so for exactly-3-direction shapes, one direction keeps the
+ * plain accent color, one is rendered 15% lighter, and the last 15%
+ * darker. Directions are sorted for a stable, deterministic assignment
+ * (not tied to the order clues happen to appear in the puzzle data). */
+function buildDirectionColors(
+  clues: GridLayout["clues"],
+  accentColor: string
+): Record<string, string> {
+  const directions = Array.from(new Set(clues.map((c) => c.direction))).sort();
+  const colors: Record<string, string> = {};
+  if (directions.length === 3) {
+    const [same, lighter, darker] = directions;
+    colors[same] = accentColor;
+    colors[lighter] = shade(accentColor, 0.15);
+    colors[darker] = shade(accentColor, -0.15);
+  } else {
+    for (const direction of directions) {
+      colors[direction] = accentColor;
+    }
+  }
+  return colors;
+}
+
 export function PuzzleGrid({
   layout,
   values,
@@ -46,7 +92,14 @@ export function PuzzleGrid({
     ? clues.find((c) => clueKeyOf(c.direction, c.lineKey) === activeClueKey) ?? null
     : null;
   const highlightedCellIds = new Set(activeClue?.cellIds ?? []);
-  const clueFill = withAlpha(accentColor, 0.16);
+
+  // Only depends on the set of directions present (stable across a given
+  // shape), not on puzzle content, but memoized anyway since it's
+  // recomputed from `clues` on every render otherwise.
+  const directionColors = useMemo(
+    () => buildDirectionColors(clues, accentColor),
+    [clues, accentColor]
+  );
 
   return (
     <svg
@@ -109,6 +162,11 @@ export function PuzzleGrid({
         );
         const label = isActive ? `${currentSum}/${clue.target}` : `${clue.target}`;
         const pointsAttr = clue.points.map((p) => p.join(",")).join(" ");
+        // The hover/pinned highlight is deliberately direction-agnostic --
+        // it always reads as the shape's plain accent color, same as
+        // before. Only the clue's resting (non-active) look is tinted by
+        // direction.
+        const restColor = directionColors[clue.direction] ?? accentColor;
 
         return (
           <g
@@ -120,8 +178,8 @@ export function PuzzleGrid({
           >
             <polygon
               points={pointsAttr}
-              fill={isActive ? withAlpha(accentColor, 0.3) : clueFill}
-              stroke={accentColor}
+              fill={isActive ? withAlpha(accentColor, 0.3) : withAlpha(restColor, 0.16)}
+              stroke={isActive ? accentColor : restColor}
               strokeWidth={isActive ? 2.5 : 1.5}
             />
             <text
@@ -131,7 +189,7 @@ export function PuzzleGrid({
               dominantBaseline="central"
               fontSize={isActive ? 13 : 16}
               fontWeight={700}
-              fill={accentColor}
+              fill={isActive ? accentColor : restColor}
               pointerEvents="none"
             >
               {label}

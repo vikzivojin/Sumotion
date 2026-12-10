@@ -63,8 +63,8 @@ export function OptionsMenu() {
             ) : (
               <div className="options-menu__confirm">
                 <p className="options-menu__confirm-text">
-                  Clear all progress? Every level and the triangle reset to
-                  the start. This can&apos;t be undone.
+                  Clear all progress? Every level, your rank, and the
+                  triangle reset to the start. This can&apos;t be undone.
                 </p>
                 <div className="options-menu__confirm-actions">
                   <button
