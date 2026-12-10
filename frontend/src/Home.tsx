@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { ShapeCard } from "./components/ShapeCard";
 import type { ShapeKind } from "./components/ShapeIcon";
 import { useShapeLevel } from "./hooks/useShapeLevel";
@@ -6,6 +7,7 @@ import "./Home.css";
 const SHAPES: ShapeKind[] = ["triangle", "square", "hexagon"];
 
 export function Home() {
+  const navigate = useNavigate();
   const triangleLevel = useShapeLevel("triangle");
   const squareLevel = useShapeLevel("square");
   const hexagonLevel = useShapeLevel("hexagon");
@@ -17,9 +19,7 @@ export function Home() {
   };
 
   function handleSelect(shape: ShapeKind) {
-    // The puzzle-playing view doesn't exist yet -- wire this up (e.g. to a
-    // router) once it does.
-    console.log(`selected ${shape}, currently level ${levels[shape]}`);
+    navigate(`/play/${shape}`);
   }
 
   return (

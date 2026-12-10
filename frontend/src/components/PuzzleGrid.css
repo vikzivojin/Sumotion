@@ -1,0 +1,13 @@
+.puzzle-grid {
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.puzzle-grid__cell {
+  transition: fill 0.1s ease, stroke 0.1s ease;
+}

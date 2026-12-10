@@ -3,7 +3,7 @@ import "./ShapeCard.css";
 
 export type { ShapeKind };
 
-const SHAPE_COLORS: Record<ShapeKind, string> = {
+export const SHAPE_COLORS: Record<ShapeKind, string> = {
   triangle: "#dc2626",
   square: "#16a34a",
   hexagon: "#2563eb",

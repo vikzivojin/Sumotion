@@ -17,6 +17,19 @@ function readStoredLevel(shape: ShapeKind): number {
   }
 }
 
+/** Persist the player's level for a shape, but only ever move it forward --
+ * never overwrite a higher stored level with a lower one. */
+export function writeStoredLevel(shape: ShapeKind, level: number): void {
+  try {
+    const current = readStoredLevel(shape);
+    if (level > current) {
+      window.localStorage.setItem(storageKey(shape), String(level));
+    }
+  } catch {
+    // Best-effort persistence only.
+  }
+}
+
 /** The player's current level for a shape (defaults to 1), persisted in
  * localStorage. Progression (unlocking level N+1 on completing level N)
  * isn't wired up yet -- this hook just reads/writes the stored value so
