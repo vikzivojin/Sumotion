@@ -67,6 +67,23 @@
   padding: 0 0.9rem;
 }
 
+.puzzle-viewer__clear-all {
+  background: none;
+  border: none;
+  color: #6b7280;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  margin-top: -0.5rem;
+}
+
+.puzzle-viewer__clear-all:disabled {
+  opacity: 0.4;
+  cursor: default;
+  text-decoration: none;
+}
+
 .puzzle-viewer__complete {
   font-size: 1.1rem;
   font-weight: 700;

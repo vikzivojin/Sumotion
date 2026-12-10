@@ -1,22 +1,35 @@
 import type { ShapeKind } from "../components/ShapeIcon";
 import type { PuzzleJSON, TrianglePuzzleJSON } from "./puzzleTypes";
-import hexagonLevel1 from "../data/hexagon_level1.json";
-import squareLevel1 from "../data/square_level1.json";
-import triangleLevel1 from "../data/triangle_level1.json";
 
 export type AnyPuzzle = PuzzleJSON | TrianglePuzzleJSON;
 
-/** Only level 1 exists per shape so far (the generator can produce all four
- * sizes per shape, but wiring "size N puzzle for level N" end-to-end into
- * the frontend is still to come) -- loadPuzzle returns null for anything
- * else so the viewer can show a "more levels coming soon" placeholder
- * instead of crashing. */
-const PUZZLES_BY_SHAPE: Record<ShapeKind, Record<number, AnyPuzzle>> = {
-  hexagon: { 1: hexagonLevel1 as unknown as PuzzleJSON },
-  square: { 1: squareLevel1 as unknown as PuzzleJSON },
-  triangle: { 1: triangleLevel1 as unknown as TrianglePuzzleJSON },
+/** Each shape's 200 levels live in one JSON file (level N at index N-1),
+ * following the 1,1,2,2,3,3,4,4-repeating size pattern (1=smallest,
+ * 4=largest). Dynamic `import()` keeps each shape's data in its own
+ * code-split chunk, fetched only when that shape is actually played --
+ * a static top-level import here would otherwise pull all three shapes'
+ * puzzle data into the homepage's own bundle. */
+const LEVEL_IMPORTERS: Record<ShapeKind, () => Promise<{ default: unknown }>> = {
+  hexagon: () => import("../data/generated/hexagon_levels.json"),
+  square: () => import("../data/generated/square_levels.json"),
+  triangle: () => import("../data/generated/triangle_levels.json"),
 };
 
-export function loadPuzzle(shape: ShapeKind, level: number): AnyPuzzle | null {
-  return PUZZLES_BY_SHAPE[shape]?.[level] ?? null;
+const levelsCache: Partial<Record<ShapeKind, Promise<AnyPuzzle[]>>> = {};
+
+function loadLevels(shape: ShapeKind): Promise<AnyPuzzle[]> {
+  let promise = levelsCache[shape];
+  if (!promise) {
+    promise = LEVEL_IMPORTERS[shape]().then((mod) => mod.default as unknown as AnyPuzzle[]);
+    levelsCache[shape] = promise;
+  }
+  return promise;
+}
+
+/** Looks up the puzzle for (shape, level). Resolves to null for a level
+ * beyond what's been generated so far, so the viewer can show a "more
+ * levels coming soon" placeholder instead of crashing. */
+export async function loadPuzzle(shape: ShapeKind, level: number): Promise<AnyPuzzle | null> {
+  const levels = await loadLevels(shape);
+  return levels[level - 1] ?? null;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ShapeKind } from "../components/ShapeIcon";
 
-function storageKey(shape: ShapeKind): string {
+export function storageKey(shape: ShapeKind): string {
   return `sumotion.level.${shape}`;
 }
 

@@ -1,0 +1,13 @@
+.rules-page--empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 4rem 1rem;
+  text-align: center;
+}
+
+.rules-page--empty h1 {
+  margin: 0;
+  font-size: 2rem;
+}

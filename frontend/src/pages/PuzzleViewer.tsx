@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PuzzleGrid } from "../components/PuzzleGrid";
 import { SHAPE_COLORS } from "../components/ShapeCard";
 import type { ShapeKind } from "../components/ShapeIcon";
@@ -6,6 +6,8 @@ import { computeLayout } from "../lib/layout";
 import { loadPuzzle, type AnyPuzzle } from "../lib/puzzleLoader";
 import { useTimer } from "../hooks/useTimer";
 import { writeStoredLevel } from "../hooks/useShapeLevel";
+import { addChaosPoint } from "../lib/chaosGame";
+import { readProgress, writeProgress, clearProgress } from "../lib/puzzleProgress";
 import "./PuzzleViewer.css";
 
 interface PuzzleViewerProps {
@@ -14,13 +16,30 @@ interface PuzzleViewerProps {
   onExit?: () => void;
 }
 
-/** Looks up the puzzle for (shape, level) and either renders the interactive
- * viewer or a "not ready yet" placeholder -- only level 1 exists per shape
- * so far, since generating/shipping all four sizes per shape to the
- * frontend isn't wired up yet (see lib/puzzleLoader.ts). */
+/** Looks up the puzzle for (shape, level) -- lazily loading that shape's
+ * full level data the first time it's needed -- and renders the interactive
+ * viewer, a brief loading state while the data fetches, or a "not ready
+ * yet" placeholder for a level beyond what's been generated (currently
+ * levels 1-200 per shape; see lib/puzzleLoader.ts). */
 export function PuzzleViewer({ shape, level, onExit }: PuzzleViewerProps) {
-  const puzzle = loadPuzzle(shape, level);
+  // undefined = still loading, null = loaded but doesn't exist.
+  const [puzzle, setPuzzle] = useState<AnyPuzzle | null | undefined>(undefined);
   const accentColor = SHAPE_COLORS[shape];
+
+  useEffect(() => {
+    let cancelled = false;
+    setPuzzle(undefined);
+    loadPuzzle(shape, level).then((loaded) => {
+      if (!cancelled) setPuzzle(loaded);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [shape, level]);
+
+  if (puzzle === undefined) {
+    return <div className="puzzle-viewer puzzle-viewer--empty" />;
+  }
 
   if (!puzzle) {
     return (
@@ -76,7 +95,18 @@ function PuzzleViewerInner({
     return mask;
   }, [puzzle, numCells]);
 
+  // Read once per mount (this component fully remounts -- via the `key`
+  // on PuzzleViewerInner above -- whenever shape/level changes, so there's
+  // no need to re-check on every render).
+  const restoredRef = useRef<{ values: (number | null)[]; seconds: number } | null | undefined>(
+    undefined
+  );
+  if (restoredRef.current === undefined) {
+    restoredRef.current = readProgress(shape, level, puzzle);
+  }
+
   const [values, setValues] = useState<(number | null)[]>(() => {
+    if (restoredRef.current) return restoredRef.current.values;
     const initial: (number | null)[] = new Array(numCells).fill(null);
     for (const [idStr, value] of Object.entries(puzzle.givens)) {
       initial[Number(idStr)] = value;
@@ -93,13 +123,31 @@ function PuzzleViewerInner({
     () => values.every((v, i) => v === puzzle.solution[i]),
     [values, puzzle]
   );
-  const { display: timerDisplay } = useTimer(completed);
+  const { seconds, display: timerDisplay } = useTimer(completed, restoredRef.current?.seconds ?? 0);
+
+  // Guards against React StrictMode's double-invoked effects in dev --
+  // writeStoredLevel is idempotent (only ever moves forward), but adding a
+  // chaos-game point must happen exactly once per real completion.
+  const recordedCompletionRef = useRef(false);
 
   useEffect(() => {
-    if (completed) {
+    if (completed && !recordedCompletionRef.current) {
+      recordedCompletionRef.current = true;
       writeStoredLevel(shape, level + 1);
+      addChaosPoint(shape);
+      // No longer "in progress" once solved -- the shape's unlocked level
+      // and the chaos point already capture that this puzzle is done.
+      clearProgress(shape, level);
     }
   }, [completed, shape, level]);
+
+  // Saves every fill/clear and every timer tick, so leaving mid-puzzle --
+  // closing the tab, navigating home, even an abrupt close -- loses at
+  // most the last second of progress rather than the whole attempt.
+  useEffect(() => {
+    if (completed) return;
+    writeProgress(shape, level, puzzle, values, seconds);
+  }, [shape, level, puzzle, values, seconds, completed]);
 
   function tryFill(cellId: number, digit: number) {
     if (givenMask[cellId]) return;
@@ -121,6 +169,10 @@ function PuzzleViewerInner({
       next[cellId] = null;
       return next;
     });
+  }
+
+  function clearAll() {
+    setValues((prev) => prev.map((v, i) => (givenMask[i] ? v : null)));
   }
 
   useEffect(() => {
@@ -195,6 +247,17 @@ function PuzzleViewerInner({
             Clear
           </button>
         </div>
+      )}
+
+      {!completed && (
+        <button
+          type="button"
+          className="puzzle-viewer__clear-all"
+          disabled={values.every((v, i) => givenMask[i] || v === null)}
+          onClick={clearAll}
+        >
+          Clear all
+        </button>
       )}
 
       {completed && (

@@ -22,12 +22,15 @@ export interface PuzzleJSON {
   size: number;
   num_values: number;
   cells: number[][]; // hexagon/square: [coord]; triangle: handled via cellsTriangle below
-  edges: [number, number][];
   lines: Record<string, Record<string, number[]>>;
   sums: Record<string, Record<string, number>>;
   solution: number[];
   givens: Record<string, number>;
-  meta: PuzzleMeta;
+  /** Generator-internal fields. Present on raw generator output, but
+   * stripped from the shipped per-level data (frontend/src/data/generated)
+   * to cut payload size -- nothing in the frontend reads either one. */
+  edges?: [number, number][];
+  meta?: PuzzleMeta;
 }
 
 /** Same JSON, typed for the triangle shape where each cell is 3 vertices. */
