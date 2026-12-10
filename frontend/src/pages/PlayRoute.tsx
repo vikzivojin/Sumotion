@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { PuzzleViewer } from "./PuzzleViewer";
 import { useShapeLevel } from "../hooks/useShapeLevel";
@@ -16,7 +17,18 @@ export function PlayRoute() {
   const { shape } = useParams<{ shape: string }>();
   const navigate = useNavigate();
   const validShape = isShapeKind(shape) ? shape : null;
-  const level = useShapeLevel(validShape ?? "hexagon");
+  const storedLevel = useShapeLevel(validShape ?? "hexagon");
+
+  // Lets the "Next Puzzle" button in the completion popup move straight to
+  // the next level without a round trip through the homepage -- the stored
+  // level (bumped by PuzzleViewer on completion) always matches or exceeds
+  // this once a level's been solved, so overriding forward here never gets
+  // out of sync with it.
+  const [levelOverride, setLevelOverride] = useState<number | null>(null);
+
+  useEffect(() => {
+    setLevelOverride(null);
+  }, [validShape]);
 
   if (!validShape) {
     return (
@@ -29,7 +41,14 @@ export function PlayRoute() {
     );
   }
 
+  const level = levelOverride ?? storedLevel;
+
   return (
-    <PuzzleViewer shape={validShape} level={level} onExit={() => navigate("/")} />
+    <PuzzleViewer
+      shape={validShape}
+      level={level}
+      onExit={() => navigate("/")}
+      onNext={() => setLevelOverride(level + 1)}
+    />
   );
 }

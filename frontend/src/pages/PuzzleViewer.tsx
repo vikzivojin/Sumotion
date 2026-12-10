@@ -6,7 +6,7 @@ import { computeLayout } from "../lib/layout";
 import { loadPuzzle, type AnyPuzzle } from "../lib/puzzleLoader";
 import { useTimer } from "../hooks/useTimer";
 import { writeStoredLevel } from "../hooks/useShapeLevel";
-import { addChaosPoint } from "../lib/chaosGame";
+import { addChaosPoint, barycentricToColor } from "../lib/chaosGame";
 import { readProgress, writeProgress, clearProgress } from "../lib/puzzleProgress";
 import "./PuzzleViewer.css";
 
@@ -14,6 +14,7 @@ interface PuzzleViewerProps {
   shape: ShapeKind;
   level: number;
   onExit?: () => void;
+  onNext?: () => void;
 }
 
 /** Looks up the puzzle for (shape, level) -- lazily loading that shape's
@@ -21,21 +22,37 @@ interface PuzzleViewerProps {
  * viewer, a brief loading state while the data fetches, or a "not ready
  * yet" placeholder for a level beyond what's been generated (currently
  * levels 1-200 per shape; see lib/puzzleLoader.ts). */
-export function PuzzleViewer({ shape, level, onExit }: PuzzleViewerProps) {
-  // undefined = still loading, null = loaded but doesn't exist.
-  const [puzzle, setPuzzle] = useState<AnyPuzzle | null | undefined>(undefined);
+export function PuzzleViewer({ shape, level, onExit, onNext }: PuzzleViewerProps) {
+  // Tracks which (shape, level) the resolved `result` actually belongs to,
+  // alongside the result itself (null = loaded but doesn't exist). Keying
+  // off this pair -- rather than a bare "is it loading" flag -- matters
+  // because when `level` changes while this component stays mounted (e.g.
+  // clicking "Next Puzzle"), an already-cached shape's data resolves on
+  // a microtask: React can coalesce the "clear to loading" and "set to
+  // the new puzzle" updates into a single re-render, so a naive
+  // "loading/loaded" flag can skip the loading state entirely and never
+  // actually swap away from the *previous* level's puzzle object. Deriving
+  // "is this result current" from matching (shape, level) against what we
+  // asked for guards against that regardless of how React batches it.
+  const [result, setResult] = useState<{
+    shape: ShapeKind;
+    level: number;
+    puzzle: AnyPuzzle | null;
+  } | null>(null);
   const accentColor = SHAPE_COLORS[shape];
 
   useEffect(() => {
     let cancelled = false;
-    setPuzzle(undefined);
     loadPuzzle(shape, level).then((loaded) => {
-      if (!cancelled) setPuzzle(loaded);
+      if (!cancelled) setResult({ shape, level, puzzle: loaded });
     });
     return () => {
       cancelled = true;
     };
   }, [shape, level]);
+
+  const current = result && result.shape === shape && result.level === level ? result : null;
+  const puzzle = current ? current.puzzle : undefined;
 
   if (puzzle === undefined) {
     return <div className="puzzle-viewer puzzle-viewer--empty" />;
@@ -67,6 +84,7 @@ export function PuzzleViewer({ shape, level, onExit }: PuzzleViewerProps) {
       level={level}
       accentColor={accentColor}
       onExit={onExit}
+      onNext={onNext}
     />
   );
 }
@@ -77,12 +95,14 @@ function PuzzleViewerInner({
   level,
   accentColor,
   onExit,
+  onNext,
 }: {
   puzzle: AnyPuzzle;
   shape: ShapeKind;
   level: number;
   accentColor: string;
   onExit?: () => void;
+  onNext?: () => void;
 }) {
   const layout = useMemo(() => computeLayout(puzzle), [puzzle]);
   const numCells = puzzle.solution.length;
@@ -125,6 +145,12 @@ function PuzzleViewerInner({
   );
   const { seconds, display: timerDisplay } = useTimer(completed, restoredRef.current?.seconds ?? 0);
 
+  // The chaos-game color produced by *this* completion -- captured once,
+  // right when the point is added, so the popup's heading always reflects
+  // the triangle's state immediately after this puzzle instead of
+  // whatever it happens to be re-derived as later.
+  const [completionColor, setCompletionColor] = useState<string | null>(null);
+
   // Guards against React StrictMode's double-invoked effects in dev --
   // writeStoredLevel is idempotent (only ever moves forward), but adding a
   // chaos-game point must happen exactly once per real completion.
@@ -134,7 +160,8 @@ function PuzzleViewerInner({
     if (completed && !recordedCompletionRef.current) {
       recordedCompletionRef.current = true;
       writeStoredLevel(shape, level + 1);
-      addChaosPoint(shape);
+      const point = addChaosPoint(shape);
+      setCompletionColor(barycentricToColor(point));
       // No longer "in progress" once solved -- the shape's unlocked level
       // and the chaos point already capture that this puzzle is done.
       clearProgress(shape, level);
@@ -151,10 +178,13 @@ function PuzzleViewerInner({
 
   function tryFill(cellId: number, digit: number) {
     if (givenMask[cellId]) return;
+    // Any valid digit for this puzzle (1..num_values) can be placed, right
+    // or wrong -- rejecting wrong guesses outright would let a player
+    // brute-force every cell by cycling through digits until one "sticks".
+    // Completion is still judged separately, against the real solution
+    // (see the `completed` memo below), so a wrong entry just sits there
+    // until the player corrects it.
     if (digit < 1 || digit > puzzle.num_values) return;
-    // "If a user puts in a wrong number, nothing happens" -- silently
-    // reject anything that doesn't match the solution, no error shown.
-    if (digit !== puzzle.solution[cellId]) return;
     setValues((prev) => {
       const next = [...prev];
       next[cellId] = digit;
@@ -261,8 +291,37 @@ function PuzzleViewerInner({
       )}
 
       {completed && (
-        <div className="puzzle-viewer__complete" style={{ borderColor: accentColor }}>
-          Solved in {timerDisplay}!
+        <div className="puzzle-viewer__complete-backdrop">
+          <div className="puzzle-viewer__complete-modal" style={{ borderColor: accentColor }}>
+            <div
+              className="puzzle-viewer__complete-heading"
+              style={{ color: completionColor ?? accentColor }}
+            >
+              Level {level} Complete
+            </div>
+            <div className="puzzle-viewer__complete-time">Solved in {timerDisplay}!</div>
+            <div className="puzzle-viewer__complete-actions">
+              {onNext && (
+                <button
+                  type="button"
+                  className="puzzle-viewer__complete-button"
+                  style={{ backgroundColor: accentColor }}
+                  onClick={onNext}
+                >
+                  Next Puzzle
+                </button>
+              )}
+              {onExit && (
+                <button
+                  type="button"
+                  className="puzzle-viewer__complete-button puzzle-viewer__complete-button--secondary"
+                  onClick={onExit}
+                >
+                  Home
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

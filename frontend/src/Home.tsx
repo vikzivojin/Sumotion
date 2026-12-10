@@ -13,7 +13,7 @@ const SHAPES: ShapeKind[] = ["triangle", "square", "hexagon"];
 
 /** Unlocks the "Reveal Your Journey" replay once the player has completed
  * at least this many puzzles of every shape. */
-const COMPLETIONS_REQUIRED = 10;
+const COMPLETIONS_REQUIRED = 5;
 
 /** How long each newly-revealed dot stays on screen before the next one
  * appears, during the replay animation. */
