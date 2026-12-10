@@ -1,0 +1,15 @@
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Client-side routing (react-router's BrowserRouter) means a direct load or
+# refresh of e.g. /play/hexagon has no matching file on the server -- this
+# sends every path to index.html so the app's own router can handle it.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
