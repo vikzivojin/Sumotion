@@ -12,6 +12,20 @@
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+  transition: border-color 0.3s ease;
+}
+
+/* Flashes on while a hint's point cost is ticking down, drawing the eye to
+ * the score as it drops (and to the rank name/bar if the drop demotes the
+ * player) -- see RankBadge.tsx's countdown animation. */
+.rank-badge--hint {
+  border: 2px solid #ff0000;
+}
+
+.rank-badge__label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #9ca3af;
 }
 
 .rank-badge__row {

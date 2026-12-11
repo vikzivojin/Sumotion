@@ -92,7 +92,7 @@ export function Home() {
           onClick={handleReveal}
           disabled={revealCount !== null}
         >
-          Reveal Your Journey
+          Retrace Your Journey
         </button>
       )}
       <div className="home__shapes">

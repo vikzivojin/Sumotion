@@ -8,7 +8,8 @@ import { useTimer } from "../hooks/useTimer";
 import { writeStoredLevel } from "../hooks/useShapeLevel";
 import { addChaosPoint, barycentricToColor } from "../lib/chaosGame";
 import { readProgress, writeProgress, clearProgress } from "../lib/puzzleProgress";
-import { addScore, pointsForPuzzle } from "../lib/score";
+import { HINT_COST, addScore, pointsForPuzzle, readScore, spendOnHint } from "../lib/score";
+import { computeRankStatus } from "../lib/rank";
 import "./PuzzleViewer.css";
 
 interface PuzzleViewerProps {
@@ -151,6 +152,20 @@ function PuzzleViewerInner({
   // the triangle's state immediately after this puzzle instead of
   // whatever it happens to be re-derived as later.
   const [completionColor, setCompletionColor] = useState<string | null>(null);
+  // Set once, only when this completion's points actually crossed into a
+  // new rank, so the popup can call that out specifically.
+  const [rankUpTo, setRankUpTo] = useState<string | null>(null);
+  // Lets the player close the completion popup (the X button, or clicking
+  // the backdrop) to look at the finished board underneath, without
+  // losing the "completed" state itself.
+  const [popupDismissed, setPopupDismissed] = useState(false);
+
+  // Set while the "use a hint?" or "clear all?" confirmation dialog is
+  // open; null means neither is showing. Both actions are destructive
+  // enough (a hint costs points and can demote the player's rank; clearing
+  // all can't be undone) to warrant asking first rather than acting
+  // immediately on click.
+  const [pendingConfirm, setPendingConfirm] = useState<"hint" | "clear-all" | null>(null);
 
   // Guards against React StrictMode's double-invoked effects in dev --
   // writeStoredLevel is idempotent (only ever moves forward), but adding a
@@ -163,7 +178,14 @@ function PuzzleViewerInner({
       writeStoredLevel(shape, level + 1);
       const point = addChaosPoint(shape);
       setCompletionColor(barycentricToColor(point));
-      addScore(pointsForPuzzle(puzzle.shape, puzzle.size));
+
+      const prevRank = computeRankStatus(readScore()).rank;
+      const newScore = addScore(pointsForPuzzle(puzzle.shape, puzzle.size));
+      const newRank = computeRankStatus(newScore).rank;
+      if (newRank.name !== prevRank.name) {
+        setRankUpTo(newRank.name);
+      }
+
       // No longer "in progress" once solved -- the shape's unlocked level
       // and the chaos point already capture that this puzzle is done.
       clearProgress(shape, level);
@@ -205,6 +227,47 @@ function PuzzleViewerInner({
 
   function clearAll() {
     setValues((prev) => prev.map((v, i) => (givenMask[i] ? v : null)));
+  }
+
+  // True once every non-given cell holds some value -- right or wrong --
+  // so there's nothing left for a hint to reveal into.
+  const noCellsLeftToHint = values.every((v, i) => givenMask[i] || v !== null);
+
+  function useHint() {
+    // Prefer the cell the player has selected, but only if it's actually
+    // still blank -- hinting into a cell that's given or already filled
+    // (even with a wrong guess) wouldn't make sense. Otherwise fall back
+    // to a random blank cell.
+    let targetId = selectedCellId;
+    if (targetId === null || givenMask[targetId] || values[targetId] !== null) {
+      const blankCells = values
+        .map((_, i) => i)
+        .filter((i) => !givenMask[i] && values[i] === null);
+      if (blankCells.length === 0) return;
+      targetId = blankCells[Math.floor(Math.random() * blankCells.length)];
+    }
+
+    const id = targetId;
+    setValues((prev) => {
+      const next = [...prev];
+      next[id] = puzzle.solution[id];
+      return next;
+    });
+    // Costs points immediately, and can demote the player's rank on the
+    // spot -- score is always recomputed against the ladder fresh, so
+    // there's no separate step needed to "apply" the demotion. Dispatches
+    // its own event (see lib/score.ts) so the rank badge animates the
+    // countdown instead of just jumping to the new total.
+    spendOnHint();
+  }
+
+  function confirmPendingAction() {
+    if (pendingConfirm === "hint") {
+      useHint();
+    } else if (pendingConfirm === "clear-all") {
+      clearAll();
+    }
+    setPendingConfirm(null);
   }
 
   useEffect(() => {
@@ -278,6 +341,15 @@ function PuzzleViewerInner({
           >
             Clear
           </button>
+          <button
+            type="button"
+            className="puzzle-viewer__hint"
+            style={{ borderColor: accentColor }}
+            disabled={noCellsLeftToHint}
+            onClick={() => setPendingConfirm("hint")}
+          >
+            Hint
+          </button>
         </div>
       )}
 
@@ -286,15 +358,30 @@ function PuzzleViewerInner({
           type="button"
           className="puzzle-viewer__clear-all"
           disabled={values.every((v, i) => givenMask[i] || v === null)}
-          onClick={clearAll}
+          onClick={() => setPendingConfirm("clear-all")}
         >
           Clear all
         </button>
       )}
 
-      {completed && (
-        <div className="puzzle-viewer__complete-backdrop">
-          <div className="puzzle-viewer__complete-modal" style={{ borderColor: accentColor }}>
+      {completed && !popupDismissed && (
+        <div
+          className="puzzle-viewer__complete-backdrop"
+          onClick={() => setPopupDismissed(true)}
+        >
+          <div
+            className="puzzle-viewer__complete-modal"
+            style={{ borderColor: accentColor }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="puzzle-viewer__complete-close"
+              aria-label="Close"
+              onClick={() => setPopupDismissed(true)}
+            >
+              ×
+            </button>
             <div
               className="puzzle-viewer__complete-heading"
               style={{ color: completionColor ?? accentColor }}
@@ -302,6 +389,11 @@ function PuzzleViewerInner({
               Level {level} Complete
             </div>
             <div className="puzzle-viewer__complete-time">Solved in {timerDisplay}!</div>
+            {rankUpTo && (
+              <div className="puzzle-viewer__complete-rankup">
+                Rank up! Your new rank is {rankUpTo}.
+              </div>
+            )}
             <div className="puzzle-viewer__complete-actions">
               {onNext && (
                 <button
@@ -322,6 +414,43 @@ function PuzzleViewerInner({
                   Home
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingConfirm && (
+        <div
+          className="puzzle-viewer__confirm-backdrop"
+          onClick={() => setPendingConfirm(null)}
+        >
+          <div
+            className="puzzle-viewer__confirm-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="puzzle-viewer__confirm-text">
+              {pendingConfirm === "hint"
+                ? `Use a hint? A random cell will be filled with the correct number at the cost of ${HINT_COST} points from your score`
+                : "Clear all of your entries for this puzzle? This can't be undone."}
+            </p>
+            <div className="puzzle-viewer__confirm-actions">
+              <button
+                type="button"
+                className="puzzle-viewer__confirm-button puzzle-viewer__confirm-button--secondary"
+                onClick={() => setPendingConfirm(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="puzzle-viewer__confirm-button"
+                style={{
+                  backgroundColor: pendingConfirm === "hint" ? accentColor : "#111827",
+                }}
+                onClick={confirmPendingAction}
+              >
+                {pendingConfirm === "hint" ? "Use hint" : "Clear all"}
+              </button>
             </div>
           </div>
         </div>

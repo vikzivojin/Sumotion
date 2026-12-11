@@ -36,9 +36,13 @@ export function readScore(): number {
 }
 
 /** Adds `points` to the player's total score and returns the new total.
- * Scores only ever go up -- there's no mechanism for losing points. */
+ * `points` can be negative (e.g. the cost of using a hint) -- the result is
+ * floored at 0 so the score never goes negative. A drop that crosses back
+ * below the current rank's threshold demotes the player immediately: rank
+ * is always derived fresh from the score (see computeRankStatus), there's
+ * no separate "locked in" rank to protect. */
 export function addScore(points: number): number {
-  const next = readScore() + points;
+  const next = Math.max(0, readScore() + points);
   try {
     window.localStorage.setItem(SCORE_STORAGE_KEY, String(next));
   } catch {
@@ -46,6 +50,45 @@ export function addScore(points: number): number {
   }
   window.dispatchEvent(new CustomEvent(SCORE_EVENT));
   return next;
+}
+
+/** Points deducted from the player's score each time they use a hint. */
+export const HINT_COST = 10;
+
+/** Fired on `window` specifically when a hint deducts points, carrying the
+ * before/after score in `detail`. Kept separate from SCORE_EVENT so the
+ * rank badge can tell "a hint just cost me points" (worth an animated
+ * countdown and a highlight) apart from any other score change (which
+ * still just updates instantly, as before). */
+const HINT_EVENT = "sumotion:hint-used";
+
+/** Deducts HINT_COST points for using a hint and returns the new total
+ * (floored at 0, same as addScore). Fires both the hint-specific event
+ * (for the animated countdown + highlight on the rank badge) and the
+ * regular score-changed event (so any other listener relying on
+ * subscribeScore alone still sees the update). */
+export function spendOnHint(): number {
+  const from = readScore();
+  const to = Math.max(0, from - HINT_COST);
+  try {
+    window.localStorage.setItem(SCORE_STORAGE_KEY, String(to));
+  } catch {
+    // Best-effort persistence only.
+  }
+  window.dispatchEvent(new CustomEvent(HINT_EVENT, { detail: { from, to } }));
+  window.dispatchEvent(new CustomEvent(SCORE_EVENT));
+  return to;
+}
+
+/** Calls `onHint(from, to)` whenever a hint deducts points in this tab.
+ * Returns an unsubscribe function. */
+export function subscribeHintUsed(onHint: (from: number, to: number) => void): () => void {
+  function handler(e: Event) {
+    const { from, to } = (e as CustomEvent<{ from: number; to: number }>).detail;
+    onHint(from, to);
+  }
+  window.addEventListener(HINT_EVENT, handler);
+  return () => window.removeEventListener(HINT_EVENT, handler);
 }
 
 /** Resets the score back to 0 -- used by "Clear All Progress". */
