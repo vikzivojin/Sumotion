@@ -48,6 +48,18 @@ export function readChaosPoints(): BarycentricPoint[] {
   }
 }
 
+/** Overwrites the whole chaos-point history -- used only to restore a
+ * cloud save on sign-in, or to seed a brand-new account's cloud doc from
+ * the player's current local (Guest) progress. */
+export function restoreChaosPoints(points: BarycentricPoint[]): void {
+  const valid = points.filter(isBarycentricPoint).slice(-MAX_POINTS);
+  try {
+    window.localStorage.setItem(CHAOS_STORAGE_KEY, JSON.stringify(valid));
+  } catch {
+    // Best-effort persistence only.
+  }
+}
+
 /** Records one chaos-game step for completing a puzzle of `shape`: moves
  * halfway from the current point toward that shape's corner, then appends
  * the result to the stored history. This is the classic chaos-game

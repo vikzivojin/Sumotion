@@ -8,8 +8,18 @@ import { useTimer } from "../hooks/useTimer";
 import { writeStoredLevel } from "../hooks/useShapeLevel";
 import { addChaosPoint, barycentricToColor } from "../lib/chaosGame";
 import { readProgress, writeProgress, clearProgress } from "../lib/puzzleProgress";
-import { HINT_COST, addScore, pointsForPuzzle, readScore, spendOnHint } from "../lib/score";
+import {
+  HINT_COST,
+  addScore,
+  pointsForPuzzle,
+  readScore,
+  setHintPromptOpen,
+  spendOnHint,
+} from "../lib/score";
 import { computeRankStatus } from "../lib/rank";
+import { useAuth } from "../hooks/useAuth";
+import { toProfileFields } from "../lib/authService";
+import { syncProgressNow } from "../lib/cloudProgress";
 import "./PuzzleViewer.css";
 
 interface PuzzleViewerProps {
@@ -106,6 +116,9 @@ function PuzzleViewerInner({
   onExit?: () => void;
   onNext?: () => void;
 }) {
+  const { user } = useAuth();
+  const profile = user ? toProfileFields(user) : undefined;
+  const uid = user?.uid ?? null;
   const layout = useMemo(() => computeLayout(puzzle), [puzzle]);
   const numCells = puzzle.solution.length;
 
@@ -189,8 +202,9 @@ function PuzzleViewerInner({
       // No longer "in progress" once solved -- the shape's unlocked level
       // and the chaos point already capture that this puzzle is done.
       clearProgress(shape, level);
+      syncProgressNow(uid, profile);
     }
-  }, [completed, shape, level]);
+  }, [completed, shape, level, uid]);
 
   // Saves every fill/clear and every timer tick, so leaving mid-puzzle --
   // closing the tab, navigating home, even an abrupt close -- loses at
@@ -259,13 +273,25 @@ function PuzzleViewerInner({
     // its own event (see lib/score.ts) so the rank badge animates the
     // countdown instead of just jumping to the new total.
     spendOnHint();
+    syncProgressNow(uid, profile);
   }
 
   function confirmPendingAction() {
     if (pendingConfirm === "hint") {
+      // The hint's own HINT_EVENT (fired inside useHint -> spendOnHint)
+      // picks up the rank badge's highlight from here, for the duration
+      // of the point countdown -- so this never actually goes dark.
+      setHintPromptOpen(false);
       useHint();
     } else if (pendingConfirm === "clear-all") {
       clearAll();
+    }
+    setPendingConfirm(null);
+  }
+
+  function cancelPendingConfirm() {
+    if (pendingConfirm === "hint") {
+      setHintPromptOpen(false);
     }
     setPendingConfirm(null);
   }
@@ -346,7 +372,10 @@ function PuzzleViewerInner({
             className="puzzle-viewer__hint"
             style={{ borderColor: accentColor }}
             disabled={noCellsLeftToHint}
-            onClick={() => setPendingConfirm("hint")}
+            onClick={() => {
+              setPendingConfirm("hint");
+              setHintPromptOpen(true);
+            }}
           >
             Hint
           </button>
@@ -422,7 +451,7 @@ function PuzzleViewerInner({
       {pendingConfirm && (
         <div
           className="puzzle-viewer__confirm-backdrop"
-          onClick={() => setPendingConfirm(null)}
+          onClick={cancelPendingConfirm}
         >
           <div
             className="puzzle-viewer__confirm-modal"
@@ -437,7 +466,7 @@ function PuzzleViewerInner({
               <button
                 type="button"
                 className="puzzle-viewer__confirm-button puzzle-viewer__confirm-button--secondary"
-                onClick={() => setPendingConfirm(null)}
+                onClick={cancelPendingConfirm}
               >
                 Cancel
               </button>

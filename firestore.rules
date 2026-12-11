@@ -1,0 +1,25 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each signed-in player has exactly one progress document, at
+    // users/{their own uid}. They can read and write only their own --
+    // never anyone else's.
+    //
+    // The one exception is the admin UID(s) below, which can also READ
+    // (never write) every user's document -- this is what powers the
+    // hidden /admin page. This list is the actual, enforced gate; the
+    // VITE_ADMIN_UIDS env var the frontend checks is only there to decide
+    // what the admin page *shows*, it has no bearing on what Firestore
+    // actually allows.
+    //
+    // Replace the placeholder below with your own Firebase Auth UID (find
+    // it in the Firebase console under Authentication -> Users, after
+    // you've signed in to the app once) -- see FIREBASE_SETUP.md.
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null
+        && request.auth.uid in ["REPLACE_WITH_YOUR_ADMIN_UID"];
+    }
+  }
+}

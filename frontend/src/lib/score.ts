@@ -91,6 +91,46 @@ export function subscribeHintUsed(onHint: (from: number, to: number) => void): (
   return () => window.removeEventListener(HINT_EVENT, handler);
 }
 
+/** Fired on `window` as the "use a hint?" confirmation dialog opens and
+ * closes, so the rank badge can highlight itself for the whole time the
+ * player is being asked to spend points -- not just once they've actually
+ * confirmed and the cost starts ticking down. */
+const HINT_PROMPT_EVENT = "sumotion:hint-prompt";
+
+/** Tells the rank badge whether the hint confirmation dialog is open. Pass
+ * `false` both when the player cancels (no hint-used event ever fires, so
+ * nothing else would turn the highlight back off) and right before
+ * confirming (spendOnHint's own HINT_EVENT takes over the highlight from
+ * there, for the duration of the countdown). */
+export function setHintPromptOpen(open: boolean): void {
+  window.dispatchEvent(new CustomEvent(HINT_PROMPT_EVENT, { detail: { open } }));
+}
+
+/** Calls `onChange(open)` whenever the hint confirmation dialog opens or
+ * closes in this tab. Returns an unsubscribe function. */
+export function subscribeHintPrompt(onChange: (open: boolean) => void): () => void {
+  function handler(e: Event) {
+    onChange((e as CustomEvent<{ open: boolean }>).detail.open);
+  }
+  window.addEventListener(HINT_PROMPT_EVENT, handler);
+  return () => window.removeEventListener(HINT_PROMPT_EVENT, handler);
+}
+
+/** Overwrites the score with an exact value rather than adding a delta --
+ * used only to restore a cloud save on sign-in, or to seed a brand-new
+ * account's cloud doc from the player's current local (Guest) progress.
+ * Floors at 0, same as addScore. */
+export function setScore(value: number): number {
+  const next = Math.max(0, Math.floor(value));
+  try {
+    window.localStorage.setItem(SCORE_STORAGE_KEY, String(next));
+  } catch {
+    // Best-effort persistence only.
+  }
+  window.dispatchEvent(new CustomEvent(SCORE_EVENT));
+  return next;
+}
+
 /** Resets the score back to 0 -- used by "Clear All Progress". */
 export function clearScore(): void {
   try {

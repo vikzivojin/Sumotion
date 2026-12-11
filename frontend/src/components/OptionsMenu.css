@@ -1,6 +1,11 @@
 .options-menu {
-  position: absolute;
-  top: 1.25rem;
+  /* Fixed (not absolute) so it lines up in the same viewport-relative
+     coordinate space as RankBadge/AccountBadge, and sits just below the
+     account badge rather than overlapping it -- the account badge is
+     mounted globally (every route), this menu only on the homepage, but
+     both land in the same top-right corner. */
+  position: fixed;
+  top: 4.95rem;
   right: 1.5rem;
   z-index: 20;
 }

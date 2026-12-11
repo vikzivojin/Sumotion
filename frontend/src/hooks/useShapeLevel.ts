@@ -5,7 +5,7 @@ export function storageKey(shape: ShapeKind): string {
   return `sumotion.level.${shape}`;
 }
 
-function readStoredLevel(shape: ShapeKind): number {
+export function readStoredLevel(shape: ShapeKind): number {
   try {
     const stored = window.localStorage.getItem(storageKey(shape));
     const parsed = stored ? parseInt(stored, 10) : NaN;
@@ -14,6 +14,18 @@ function readStoredLevel(shape: ShapeKind): number {
     // localStorage can throw (private browsing, disabled storage, etc.) --
     // fall back to the default rather than crashing the homepage over it.
     return 1;
+  }
+}
+
+/** Overwrites the stored level unconditionally -- unlike writeStoredLevel,
+ * which only ever moves a level forward. Used only to restore a cloud save
+ * on sign-in, or to seed a brand-new account's cloud doc from the player's
+ * current local (Guest) progress. */
+export function restoreStoredLevel(shape: ShapeKind, level: number): void {
+  try {
+    window.localStorage.setItem(storageKey(shape), String(Math.max(1, Math.floor(level))));
+  } catch {
+    // Best-effort persistence only.
   }
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useScore } from "../hooks/useScore";
 import { computeRankStatus } from "../lib/rank";
-import { readScore, subscribeHintUsed } from "../lib/score";
+import { readScore, subscribeHintPrompt, subscribeHintUsed } from "../lib/score";
 import "./RankBadge.css";
 
 /** Shows the player's current rank, total score, and a progress bar toward
@@ -18,7 +18,14 @@ export function RankBadge() {
   // instead, so `animatingRef` below blocks the plain mirroring effect
   // while that's in flight.
   const [displayScore, setDisplayScore] = useState(score);
-  const [hintHighlight, setHintHighlight] = useState(false);
+  // Highlighted the whole time the player is being asked to spend points
+  // on a hint -- from the moment the confirmation dialog opens (promptOpen)
+  // through the point countdown that follows confirming it (counting). Two
+  // separate flags because they can start/end independently (a cancelled
+  // prompt never reaches the countdown at all), but either one on is
+  // enough to light up the border.
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [counting, setCounting] = useState(false);
   const animatingRef = useRef(false);
   const intervalRef = useRef<number | null>(null);
 
@@ -28,6 +35,8 @@ export function RankBadge() {
     }
   }, [score]);
 
+  useEffect(() => subscribeHintPrompt(setPromptOpen), []);
+
   useEffect(() => {
     return subscribeHintUsed((from, to) => {
       if (intervalRef.current !== null) {
@@ -36,7 +45,7 @@ export function RankBadge() {
       }
 
       animatingRef.current = true;
-      setHintHighlight(true);
+      setCounting(true);
       let current = from;
       setDisplayScore(current);
 
@@ -56,7 +65,7 @@ export function RankBadge() {
           // animation started toward, in case something else changed the
           // score again while the countdown was still running.
           setDisplayScore(readScore());
-          setHintHighlight(false);
+          setCounting(false);
         } else {
           setDisplayScore(current);
         }
@@ -72,6 +81,7 @@ export function RankBadge() {
     };
   }, []);
 
+  const hintHighlight = promptOpen || counting;
   const { rank, nextRank, progress } = computeRankStatus(displayScore);
 
   return (

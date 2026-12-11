@@ -1,0 +1,65 @@
+.account-badge {
+  position: fixed;
+  top: 1.25rem;
+  right: 1.5rem;
+  z-index: 20;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  padding: 0.5rem 0.65rem 0.5rem 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.account-badge__avatar {
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.account-badge__name {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #1f2937;
+  white-space: nowrap;
+}
+
+.account-badge__name--loading {
+  color: #9ca3af;
+}
+
+.account-badge__button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #374151;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.35rem 0.75rem 0.35rem 0.5rem;
+  cursor: pointer;
+}
+
+.account-badge__button--signin {
+  padding-left: 0.5rem;
+}
+
+.account-badge__button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.account-badge__button:hover:not(:disabled) {
+  background: #f9fafb;
+}
+
+.account-badge__google-logo {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}

@@ -1,0 +1,114 @@
+# Setting up Google sign-in (Firebase)
+
+The app's code for Guest mode, Google sign-in, and cloud-saved progress is
+already built. It needs one thing from you to go live: a Firebase project,
+since creating one requires signing in with your own Google account -- not
+something I can do on your behalf. This takes about 10 minutes.
+
+Until you do this, the app works exactly as before: everyone is "Guest",
+progress stays on-device, and the "Sign in" button is visibly disabled.
+
+## 1. Create the Firebase project
+
+1. Go to <https://console.firebase.google.com> and sign in with whichever
+   Google account you want to own this project.
+2. Click **Add project**, give it a name (e.g. "sumotion"), and click
+   through the setup (Google Analytics is optional -- you can skip it).
+
+## 2. Register a Web App
+
+1. On the project's home page, click the **</>** (Web) icon to add a web app.
+2. Give it a nickname (e.g. "sumotion-web"). You don't need Firebase
+   Hosting -- the site is already deployed on Netlify.
+3. Firebase will show you a `firebaseConfig` object with values like
+   `apiKey`, `authDomain`, `projectId`, etc. Keep this page open -- you'll
+   need these in step 5.
+
+## 3. Turn on Google sign-in
+
+1. In the left sidebar, go to **Build -> Authentication**, click
+   **Get started**, then the **Sign-in method** tab.
+2. Click **Google** in the provider list, toggle it **Enable**, pick a
+   support email, and **Save**.
+
+## 4. Turn on Firestore (the database progress is saved to)
+
+1. In the left sidebar, go to **Build -> Firestore Database**, click
+   **Create database**.
+2. Choose **Start in production mode** (the repo already has the right
+   security rules -- see below) and pick a location close to your players.
+3. Once it's created, open the **Rules** tab and paste in the contents of
+   this repo's `firestore.rules` file (replacing whatever's there), then
+   click **Publish**. These rules make sure a player can only ever read or
+   write their own saved progress, never anyone else's.
+
+## 5. Add the config to the app
+
+1. Copy `frontend/.env.example` to `frontend/.env.local` (this file is
+   gitignored -- it never gets committed).
+2. Fill in the six `VITE_FIREBASE_*` values from the `firebaseConfig`
+   object in step 2.
+3. Run the app locally (`npm run dev` inside `frontend/`) and you should
+   see a working "Sign in" button and be able to sign in with Google.
+
+## 6. Add the same config to Netlify (for the live site)
+
+1. In the Netlify dashboard, open this site -> **Site configuration ->
+   Environment variables**.
+2. Add the same six `VITE_FIREBASE_*` variables with the same values as
+   your `.env.local`.
+3. Trigger a new deploy (push a commit, or **Trigger deploy** in Netlify)
+   so the live build picks them up.
+
+## 7. Add your Netlify domain as an authorized domain
+
+Firebase only allows sign-in popups from domains you've explicitly
+approved:
+
+1. Back in **Authentication -> Settings -> Authorized domains**, `localhost`
+   is already there by default.
+2. Click **Add domain** and add your Netlify domain (e.g.
+   `your-site.netlify.app`, or your custom domain if you have one).
+
+That's it -- once all of the above is done, "Sign in" on the live site will
+let players create an account with Google and have their score, rank, and
+unlocked levels saved to it.
+
+## 8. Set up your hidden admin login
+
+There's a data-only admin view at `/admin` on your site (e.g.
+`your-site.netlify.app/admin`) -- nothing links to it anywhere, you just
+type the URL. It signs in with the same Google button as everyone else,
+but only the Google account(s) you designate as admin can actually see the
+player list; everyone else gets "not authorized."
+
+You need to have done steps 1-6 above first, and signed in to the live (or
+local) site with Google **at least once** with the account you want to use
+as admin, before doing this -- that's how you'll get your UID.
+
+1. In the Firebase console, go to **Build -> Authentication -> Users**.
+   Find the row for the Google account you signed in with, and copy its
+   **User UID** column (a long string like `aB3xQ...`).
+2. Open this repo's `firestore.rules` and replace
+   `"REPLACE_WITH_YOUR_ADMIN_UID"` with that UID (keep the quotes), e.g.:
+   ```
+   allow read: if request.auth != null
+     && request.auth.uid in ["aB3xQZ9f8s7D6k5J4h3G2f1A0"];
+   ```
+   You can list more than one UID in that array, comma-separated, if more
+   than one person should have admin access.
+3. Paste the updated `firestore.rules` into the Firebase console's
+   **Firestore Database -> Rules** tab again and **Publish** (same as step
+   4, just with your real UID in it this time).
+4. Add the same UID(s) to `frontend/.env.local` (and to Netlify's
+   environment variables) as `VITE_ADMIN_UIDS` -- comma-separated if more
+   than one, e.g. `VITE_ADMIN_UIDS=aB3xQZ9f8s7D6k5J4h3G2f1A0`.
+5. Redeploy (Netlify) or restart `npm run dev` (local) so the new env var
+   is picked up.
+6. Visit `/admin` and sign in with that same Google account -- you should
+   see a table of every player who has ever signed in: name/email, score,
+   rank, and each shape's unlocked level.
+
+Only the UID(s) listed in `firestore.rules` can actually read other
+players' data -- `VITE_ADMIN_UIDS` just decides what the page *shows*; the
+real lock is in the database rules.

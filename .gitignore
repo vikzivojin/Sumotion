@@ -9,3 +9,9 @@ venv/
 # .gitkeep but don't commit actual daily output here.
 output/*.json
 !output/.gitkeep
+
+# Local Firebase config (frontend/.env.example documents the keys needed).
+.env
+.env.local
+frontend/.env
+frontend/.env.local
