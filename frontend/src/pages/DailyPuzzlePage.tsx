@@ -21,7 +21,7 @@ import { computeRankStatus } from "../lib/rank";
 import { syncProgressNow } from "../lib/cloudProgress";
 import { addChaosPoint } from "../lib/chaosGame";
 import { recordCompletion } from "../lib/completionLog";
-import { submitDailyTime } from "../lib/dailyLeaderboard";
+import { fetchOwnDailyEntry, submitDailyTime } from "../lib/dailyLeaderboard";
 import "./PuzzleViewer.css";
 import "./DailyPuzzle.css";
 
@@ -189,47 +189,73 @@ function DailyPuzzleInner({
     // it has no bearing on what counts for scoring/the leaderboard below.
     writeDailyProgress(date, puzzle, values, seconds);
 
-    const firstAttemptSeconds = getClaimedDailyAttemptSeconds(date);
-    if (firstAttemptSeconds === null) {
-      // The genuine first-ever completion of today's puzzle: award
-      // points, and this is the one and only time that will ever be
-      // submitted to the leaderboard for this date (see
-      // lib/dailyLeaderboard.ts's submitDailyTime and the matching
-      // firestore.rules -- update is blocked entirely server-side too).
-      markDailyRewardClaimed(date, seconds);
-      // Moves the homepage chaos-triangle dot toward this puzzle's shape,
-      // exactly like a campaign completion does -- the daily puzzle is
-      // still a completion of that shape, it just doesn't advance that
-      // shape's campaign level.
-      addChaosPoint(puzzle.shape);
-      const prevRank = computeRankStatus(readScore()).rank;
-      const newScore = addScore(pointsForDaily(puzzle.shape, puzzle.size));
-      const newRank = computeRankStatus(newScore).rank;
-      if (newRank.name !== prevRank.name) {
-        setRankUpTo(newRank.name);
-      }
-      syncProgressNow();
-      recordCompletion("daily");
+    (async () => {
+      let firstAttemptSeconds = getClaimedDailyAttemptSeconds(date);
 
-      // Waits for the submission to land before revealing the leaderboard
-      // panel (which immediately turns around and asks Firestore for this
-      // player's own rank/total) -- otherwise that query could race the
-      // submission and undercount today's total by one (itself). The
-      // completion modal itself doesn't wait on this -- it's keyed off
-      // `completed` alone -- so there's no visible delay for the main
-      // "Daily Puzzle Complete!" popup.
-      (async () => {
+      if (firstAttemptSeconds === null) {
+        // The local flag is scoped to this one browser origin, so "no
+        // local record" doesn't actually mean "genuinely never played
+        // today" -- it's equally what a signed-in player sees on a fresh
+        // domain, a cleared cache, or a different browser, even though
+        // this same account already has a submitted time for today.
+        // Firestore is keyed by the signed-in uid instead, so it's the
+        // one check that survives all of those -- ask it before trusting
+        // the local "nothing on file" result (a no-op for a signed-out
+        // guest, who has no cloud identity for this to check against).
+        const ownEntry = await fetchOwnDailyEntry(date);
+        if (ownEntry) {
+          // Already played today from this account, just not from this
+          // origin before -- backfill the local flag with the *real*
+          // first-attempt time so this doesn't need asking again, and
+          // fall through to the replay branch below exactly as if the
+          // local flag had been there all along.
+          markDailyRewardClaimed(date, ownEntry.timeSeconds);
+          firstAttemptSeconds = ownEntry.timeSeconds;
+        }
+      }
+
+      if (firstAttemptSeconds === null) {
+        // The genuine first-ever completion of today's puzzle: award
+        // points, and this is the one and only time that will ever be
+        // submitted to the leaderboard for this date (see
+        // lib/dailyLeaderboard.ts's submitDailyTime and the matching
+        // firestore.rules -- update is blocked entirely server-side too).
+        markDailyRewardClaimed(date, seconds);
+        // Moves the homepage chaos-triangle dot toward this puzzle's
+        // shape, exactly like a campaign completion does -- the daily
+        // puzzle is still a completion of that shape, it just doesn't
+        // advance that shape's campaign level.
+        addChaosPoint(puzzle.shape);
+        const prevRank = computeRankStatus(readScore()).rank;
+        const newScore = addScore(pointsForDaily(puzzle.shape, puzzle.size));
+        const newRank = computeRankStatus(newScore).rank;
+        if (newRank.name !== prevRank.name) {
+          setRankUpTo(newRank.name);
+        }
+        syncProgressNow();
+        recordCompletion("daily");
+
+        // Waits for the submission to land before revealing the
+        // leaderboard panel (which immediately turns around and asks
+        // Firestore for this player's own rank/total) -- otherwise that
+        // query could race the submission and undercount today's total
+        // by one (itself). The completion modal itself doesn't wait on
+        // this -- it's keyed off `completed` alone -- so there's no
+        // visible delay for the main "Daily Puzzle Complete!" popup.
         await submitDailyTime(date, seconds);
         setCompletedSeconds(seconds);
         setShowLeaderboard(true);
-      })();
-    } else {
-      // A replay, after the real attempt -- the board shows this run's
-      // result, but the leaderboard still (and only ever) reflects the
-      // original first-attempt time.
-      setIsUnscoredReplay(true);
-      setShowLeaderboard(true);
-    }
+      } else {
+        // A replay, after the real attempt -- the board shows this run's
+        // result, but the leaderboard still (and only ever) reflects the
+        // original first-attempt time (whether that came from this
+        // origin's own local flag, or was just backfilled from Firestore
+        // above).
+        setIsUnscoredReplay(true);
+        setCompletedSeconds(firstAttemptSeconds);
+        setShowLeaderboard(true);
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [completed, date]);
 

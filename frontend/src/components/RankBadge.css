@@ -30,9 +30,23 @@
 
 .rank-badge__row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0.9rem;
+}
+
+.rank-badge__name-group {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Fixed box so every rank's icon -- a single Point or a 20-sided
+ * Icosagon alike -- takes up exactly the same space next to the name. */
+.rank-icon {
+  flex: 0 0 auto;
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 .rank-badge__name {

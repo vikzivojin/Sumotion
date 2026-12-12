@@ -21,9 +21,11 @@ export const RANKS: Rank[] = [
   { name: "Dodecagon", threshold: 3000 },
   { name: "Icosagon", threshold: 4000 },
   { name: "Polyhedron", threshold: 5000 },
-  { name: "Fractal", threshold: 7500 },
-  { name: "Tesseract", threshold: 10000 },
-  { name: "Hypersphere", threshold: 14000 },
+  { name: "Circle", threshold: 6500 },
+  { name: "Mobius Strip", threshold: 8000 },
+  { name: "Fractal", threshold: 10000 },
+  { name: "Tesseract", threshold: 12000 },
+  { name: "Hypersphere", threshold: 15000 },
 ];
 
 export interface RankStatus {

@@ -60,6 +60,17 @@ export function OptionsMenu() {
                 </button>
                 <button
                   type="button"
+                  className="options-menu__item"
+                  role="menuitem"
+                  onClick={() => {
+                    closeMenu();
+                    navigate("/privacy");
+                  }}
+                >
+                  Privacy Policy
+                </button>
+                <button
+                  type="button"
                   className="options-menu__item options-menu__item--danger"
                   role="menuitem"
                   onClick={() => setConfirming(true)}

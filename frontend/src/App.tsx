@@ -3,6 +3,7 @@ import { Home } from "./Home";
 import { PlayRoute } from "./pages/PlayRoute";
 import { DailyPuzzlePage } from "./pages/DailyPuzzlePage";
 import { RulesPage } from "./pages/RulesPage";
+import { PrivacyPolicyPage } from "./pages/PrivacyPolicyPage";
 import { AdminPage } from "./pages/AdminPage";
 import { RankBadge } from "./components/RankBadge";
 import { AccountBadge } from "./components/AccountBadge";
@@ -25,6 +26,7 @@ function AppShell() {
         <Route path="/play/:shape" element={<PlayRoute />} />
         <Route path="/daily" element={<DailyPuzzlePage />} />
         <Route path="/rules" element={<RulesPage />} />
+        <Route path="/privacy" element={<PrivacyPolicyPage />} />
         {/* No nav link anywhere points here on purpose -- reachable only
             by typing the URL directly. */}
         <Route path="/admin" element={<AdminPage />} />

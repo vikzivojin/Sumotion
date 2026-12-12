@@ -27,6 +27,13 @@ export const CHAOS_STORAGE_KEY = "sumotion.chaos.points";
 // as dense while staying a tiny, bounded amount of JSON.
 const MAX_POINTS = 5000;
 
+/** Fired on `window` whenever the chaos-point history changes, mirroring
+ * score.ts's SCORE_EVENT -- lets a persistently-mounted component (e.g.
+ * RankBadge, which colors its rank icon off the latest chaos point) pick
+ * up a new point the instant a puzzle completes, without needing to
+ * remount the way Home.tsx's own chaos-triangle/title-color do. */
+const CHAOS_EVENT = "sumotion:chaos-changed";
+
 function isBarycentricPoint(value: unknown): value is BarycentricPoint {
   return (
     Array.isArray(value) &&
@@ -58,6 +65,7 @@ export function restoreChaosPoints(points: BarycentricPoint[]): void {
   } catch {
     // Best-effort persistence only.
   }
+  window.dispatchEvent(new CustomEvent(CHAOS_EVENT));
 }
 
 /** Records one chaos-game step for completing a puzzle of `shape`: moves
@@ -81,7 +89,21 @@ export function addChaosPoint(shape: ShapeKind): BarycentricPoint {
   } catch {
     // Best-effort persistence only.
   }
+  window.dispatchEvent(new CustomEvent(CHAOS_EVENT));
   return next;
+}
+
+/** Subscribes to every future chaos-point change (this tab's own
+ * addChaosPoint/restoreChaosPoints calls, plus another tab's via the
+ * native `storage` event) -- mirrors score.ts's subscribeScore. Returns
+ * an unsubscribe function. */
+export function subscribeChaosPoints(onChange: () => void): () => void {
+  window.addEventListener(CHAOS_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(CHAOS_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
 }
 
 /** Barycentric-weighted blend of the 3 corner colors -- the point's

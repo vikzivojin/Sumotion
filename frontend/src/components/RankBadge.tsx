@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useScore } from "../hooks/useScore";
+import { useChaosPoints } from "../hooks/useChaosPoints";
+import { barycentricToColor, CENTER_POINT } from "../lib/chaosGame";
 import { computeRankStatus } from "../lib/rank";
 import { readScore, subscribeHintPrompt, subscribeHintUsed } from "../lib/score";
+import { RankIcon } from "./RankIcon";
 import "./RankBadge.css";
 
 /** Shows the player's current rank, total score, and a progress bar toward
@@ -10,6 +13,14 @@ import "./RankBadge.css";
  * homepage. */
 export function RankBadge() {
   const score = useScore();
+  const chaosPoints = useChaosPoints();
+
+  // Same "whatever color is currently on the triangle" rule as the
+  // homepage title (Home.tsx) -- the rank icon wears it too, so the
+  // badge and the title always agree on the player's current color.
+  const latestPoint =
+    chaosPoints.length > 0 ? chaosPoints[chaosPoints.length - 1] : CENTER_POINT;
+  const iconColor = barycentricToColor(latestPoint);
 
   // What's actually rendered. Normally this just mirrors `score` the
   // instant it changes (puzzle completions, another tab, etc. -- all
@@ -88,7 +99,10 @@ export function RankBadge() {
     <div className={`rank-badge${hintHighlight ? " rank-badge--hint" : ""}`}>
       <div className="rank-badge__label">Rank</div>
       <div className="rank-badge__row">
-        <span className="rank-badge__name">{rank.name}</span>
+        <span className="rank-badge__name-group">
+          <RankIcon rankName={rank.name} color={iconColor} />
+          <span className="rank-badge__name">{rank.name}</span>
+        </span>
         <span className="rank-badge__score">{displayScore.toLocaleString()}</span>
       </div>
       <div

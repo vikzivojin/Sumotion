@@ -66,6 +66,33 @@ export async function submitDailyTime(date: string, timeSeconds: number): Promis
   }
 }
 
+/** Looks up the signed-in player's own entry for `date` directly from
+ * Firestore -- the one source of truth that survives a cleared cache or
+ * a move to a different domain, unlike dailyProgress.ts's local "claimed"
+ * flag, which is scoped to a single browser origin and has no idea this
+ * account already played today if it's never visited from here before.
+ * Returns null if there's no entry yet, nobody's signed in, or Firebase
+ * isn't configured -- a caller should treat all three the same as
+ * "nothing to restore locally, proceed as a genuine first attempt". */
+export async function fetchOwnDailyEntry(
+  date: string
+): Promise<{ timeSeconds: number } | null> {
+  const user = auth?.currentUser;
+  const col = entriesCollection(date);
+  if (!user || !col) return null;
+
+  try {
+    const ref = doc(col, user.uid);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    const timeSeconds = snap.data().timeSeconds;
+    return typeof timeSeconds === "number" ? { timeSeconds } : null;
+  } catch (err) {
+    console.error("[dailyLeaderboard] fetchOwnDailyEntry failed for", date, err);
+    return null;
+  }
+}
+
 /** Renames the signed-in player's *already-submitted* entry for `date`,
  * in place -- used when they flip the "play anonymously" toggle after
  * they've already finished that day's puzzle, so the leaderboard reflects
