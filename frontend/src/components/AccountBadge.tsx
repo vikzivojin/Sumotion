@@ -30,7 +30,10 @@ function GoogleLogo() {
 /** Shows the player's identity top-right, mirroring RankBadge's fixed
  * top-left placement -- "Guest" plus a "Sign in with Google" button when
  * signed out, or the account's name/avatar plus "Sign out" once signed in.
- * Mounted once in App.tsx so it persists across every route. */
+ * Mounted once in App.tsx so it persists across every route. Progress
+ * syncs automatically in the background (see cloudProgress.ts) -- there's
+ * deliberately no manual "sync now" affordance here; that's not something
+ * a player should ever need to think about. */
 export function AccountBadge() {
   const { user, loading, configured } = useAuth();
   const [busy, setBusy] = useState(false);

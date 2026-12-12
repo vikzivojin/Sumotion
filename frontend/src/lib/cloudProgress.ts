@@ -2,7 +2,7 @@ import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc } from "fireb
 import type { ShapeKind } from "../components/ShapeIcon";
 import { readStoredLevel, restoreStoredLevel } from "../hooks/useShapeLevel";
 import { type BarycentricPoint, readChaosPoints, restoreChaosPoints } from "./chaosGame";
-import { db } from "./firebase";
+import { auth, db } from "./firebase";
 import { readScore, setScore } from "./score";
 
 const SHAPES: ShapeKind[] = ["triangle", "square", "hexagon"];
@@ -84,28 +84,53 @@ export async function pullOrInitCloudDoc(
   }
 
   const local = buildLocalSnapshot();
-  await setDoc(ref, { ...local, ...profile, updatedAt: serverTimestamp() });
+  // Logged deliberately (not just on error): this is the one-time "seed a
+  // brand-new account from local Guest progress" write, and a silent wrong
+  // write here (e.g. seeding blank when local actually has progress) is
+  // very hard to notice after the fact otherwise.
+  console.info("[cloudProgress] seeding new account doc for", uid, local);
+  try {
+    await setDoc(ref, { ...local, ...profile, updatedAt: serverTimestamp() });
+  } catch (err) {
+    console.error("[cloudProgress] failed to seed new account doc for", uid, err);
+    throw err;
+  }
   return local;
 }
 
 /** Pushes the current local progress up to this account's cloud doc. Call
  * after any change to score/levels/chaos points while signed in (puzzle
  * completions, hints, Clear All Progress). A no-op if Firebase isn't
- * configured or `uid` is null (signed out/Guest). */
-export async function syncProgressNow(
-  uid: string | null,
-  profile?: AccountProfileFields
-): Promise<void> {
-  if (!uid) return;
-  const ref = userDocRef(uid);
+ * configured or nobody's actually signed in.
+ *
+ * Deliberately reads *who's* signed in from Firebase's own
+ * `auth.currentUser` rather than taking a uid/profile passed in from a
+ * caller's `useAuth()` hook. That hook's state is local to whichever
+ * component mounted it, and starts as `{ user: null, loading: true }` on
+ * every fresh mount -- `onAuthStateChanged` only resolves it a little
+ * later. Puzzles remount per level (see PuzzleViewer's `key` prop), so a
+ * puzzle solved quickly right after it mounts could complete before that
+ * particular hook instance had resolved, silently passing a stale `null`
+ * uid here and dropping the sync for that completion entirely, even
+ * though the player was definitely signed in the whole time.
+ * `auth.currentUser` is the SDK's single shared, synchronously-readable
+ * source of truth -- it doesn't have that per-component lag. */
+export async function syncProgressNow(): Promise<void> {
+  const user = auth?.currentUser;
+  if (!user) return;
+  const ref = userDocRef(user.uid);
   if (!ref) return;
   const snapshot = buildLocalSnapshot();
+  const profile: AccountProfileFields = { email: user.email, displayName: user.displayName };
   try {
     await setDoc(ref, { ...snapshot, ...profile, updatedAt: serverTimestamp() });
-  } catch {
+  } catch (err) {
     // Best-effort: a failed push (offline, transient error) shouldn't
     // break the game -- local storage is still fine for this session, and
-    // the next successful mutation tries again.
+    // the next successful mutation tries again. Still logged, though --
+    // a silently-failing sync is exactly the kind of thing that's invisible
+    // until someone notices their progress isn't showing up elsewhere.
+    console.error("[cloudProgress] syncProgressNow failed for", user.uid, err);
   }
 }
 

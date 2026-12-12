@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { clearAllProgress } from "../lib/resetProgress";
-import { useAuth } from "../hooks/useAuth";
-import { toProfileFields } from "../lib/authService";
 import { syncProgressNow } from "../lib/cloudProgress";
 import "./OptionsMenu.css";
 
@@ -10,7 +8,6 @@ export function OptionsMenu() {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const navigate = useNavigate();
-  const { user } = useAuth();
 
   function closeMenu() {
     setOpen(false);
@@ -21,10 +18,10 @@ export function OptionsMenu() {
     clearAllProgress();
     // Push the now-cleared state up too, while signed in -- otherwise the
     // account's cloud save would still hold the old progress and silently
-    // restore it the next time this account signs in anywhere. Passing the
-    // profile fields matters here too: syncProgressNow fully overwrites the
-    // doc, so omitting them would wipe the saved email/display name.
-    await syncProgressNow(user?.uid ?? null, user ? toProfileFields(user) : undefined);
+    // restore it the next time this account signs in anywhere. syncProgressNow
+    // reads who's signed in straight from Firebase's own auth state, so this
+    // is a no-op while signed out rather than needing a uid passed in here.
+    await syncProgressNow();
     // A full reload guarantees every hook that reads localStorage on mount
     // (shape levels, chaos points) reflects the reset immediately and
     // consistently, rather than threading a refresh callback through each.

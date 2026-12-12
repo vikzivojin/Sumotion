@@ -17,9 +17,8 @@ import {
   spendOnHint,
 } from "../lib/score";
 import { computeRankStatus } from "../lib/rank";
-import { useAuth } from "../hooks/useAuth";
-import { toProfileFields } from "../lib/authService";
 import { syncProgressNow } from "../lib/cloudProgress";
+import { useScore } from "../hooks/useScore";
 import "./PuzzleViewer.css";
 
 interface PuzzleViewerProps {
@@ -116,9 +115,6 @@ function PuzzleViewerInner({
   onExit?: () => void;
   onNext?: () => void;
 }) {
-  const { user } = useAuth();
-  const profile = user ? toProfileFields(user) : undefined;
-  const uid = user?.uid ?? null;
   const layout = useMemo(() => computeLayout(puzzle), [puzzle]);
   const numCells = puzzle.solution.length;
 
@@ -202,9 +198,9 @@ function PuzzleViewerInner({
       // No longer "in progress" once solved -- the shape's unlocked level
       // and the chaos point already capture that this puzzle is done.
       clearProgress(shape, level);
-      syncProgressNow(uid, profile);
+      syncProgressNow();
     }
-  }, [completed, shape, level, uid]);
+  }, [completed, shape, level]);
 
   // Saves every fill/clear and every timer tick, so leaving mid-puzzle --
   // closing the tab, navigating home, even an abrupt close -- loses at
@@ -246,8 +242,20 @@ function PuzzleViewerInner({
   // True once every non-given cell holds some value -- right or wrong --
   // so there's nothing left for a hint to reveal into.
   const noCellsLeftToHint = values.every((v, i) => givenMask[i] || v !== null);
+  // Hints aren't free once the player can't actually afford one: at 0
+  // (or any amount under HINT_COST) spendOnHint would floor at 0 and the
+  // player would get a free reveal, which isn't the intent -- a hint
+  // should always cost real points.
+  const score = useScore();
+  const cannotAffordHint = score < HINT_COST;
 
   function useHint() {
+    // Defensive re-check: the button is already disabled below HINT_COST,
+    // but readScore() (not the possibly-stale `score` from render) is the
+    // real guard against a hint slipping through for free if the score
+    // changed while the confirmation dialog was open.
+    if (readScore() < HINT_COST) return;
+
     // Prefer the cell the player has selected, but only if it's actually
     // still blank -- hinting into a cell that's given or already filled
     // (even with a wrong guess) wouldn't make sense. Otherwise fall back
@@ -273,7 +281,7 @@ function PuzzleViewerInner({
     // its own event (see lib/score.ts) so the rank badge animates the
     // countdown instead of just jumping to the new total.
     spendOnHint();
-    syncProgressNow(uid, profile);
+    syncProgressNow();
   }
 
   function confirmPendingAction() {
@@ -371,7 +379,8 @@ function PuzzleViewerInner({
             type="button"
             className="puzzle-viewer__hint"
             style={{ borderColor: accentColor }}
-            disabled={noCellsLeftToHint}
+            disabled={noCellsLeftToHint || cannotAffordHint}
+            title={cannotAffordHint ? `Need at least ${HINT_COST} points to use a hint` : undefined}
             onClick={() => {
               setPendingConfirm("hint");
               setHintPromptOpen(true);
