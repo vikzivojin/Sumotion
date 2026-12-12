@@ -38,3 +38,12 @@
 .daily-puzzle__complete-modal .puzzle-viewer__complete-button {
   flex: 1 1 8rem;
 }
+
+.daily-puzzle__replay-note {
+  font-size: 0.8rem;
+  color: #6b7280;
+  background: #f3f4f6;
+  border-radius: 8px;
+  padding: 0.5rem 0.85rem;
+  margin: -0.1rem 0 0.4rem;
+}

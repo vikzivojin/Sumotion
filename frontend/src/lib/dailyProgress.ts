@@ -66,27 +66,42 @@ export function clearDailyProgress(date: string): void {
   }
 }
 
-/** Whether today's points (pointsForDaily) have already been credited for
- * this date. Points are awarded exactly once per date -- on first
- * completion -- no matter how many times the player revisits or re-solves
- * it afterwards (e.g. after "Clear all" on their own completed board).
- * A faster replay can still improve the player's leaderboard time (see
- * lib/dailyLeaderboard.ts), just without paying out points again. */
+/** Records the player's one-and-only scoring/leaderboard attempt for a
+ * date: today's points (pointsForDaily) are credited exactly once, on
+ * first completion, and that same completion's time is the *only* one
+ * that ever counts for the leaderboard (see lib/dailyLeaderboard.ts) --
+ * replaying afterwards (e.g. via "Play Again", now already knowing every
+ * answer) is just for fun and deliberately can't post a new score or
+ * time, so there's no way to game a fast leaderboard time on a second
+ * try. */
 function claimedKey(date: string): string {
   return `sumotion.daily.claimed.${date}`;
 }
 
-export function hasClaimedDailyReward(date: string): boolean {
+/** The time (in seconds) of the player's first-ever completion of this
+ * date's puzzle, or null if they haven't completed it yet. This is the
+ * one true value shown for "your time" everywhere (the leaderboard rank
+ * lookup, the percentile message) regardless of how many times they've
+ * replayed since. */
+export function getClaimedDailyAttemptSeconds(date: string): number | null {
   try {
-    return window.localStorage.getItem(claimedKey(date)) === "1";
+    const raw = window.localStorage.getItem(claimedKey(date));
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    const seconds = (parsed as { seconds?: unknown })?.seconds;
+    return typeof seconds === "number" ? seconds : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-export function markDailyRewardClaimed(date: string): void {
+export function hasClaimedDailyReward(date: string): boolean {
+  return getClaimedDailyAttemptSeconds(date) !== null;
+}
+
+export function markDailyRewardClaimed(date: string, seconds: number): void {
   try {
-    window.localStorage.setItem(claimedKey(date), "1");
+    window.localStorage.setItem(claimedKey(date), JSON.stringify({ seconds }));
   } catch {
     // Best-effort only.
   }

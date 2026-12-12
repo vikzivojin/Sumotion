@@ -28,13 +28,16 @@ function entriesCollection(date: string) {
   return collection(db, "dailyScores", date, "entries");
 }
 
-/** Submits (or improves) the signed-in player's time for `date`. A no-op
- * while signed out or Firebase isn't configured -- the daily puzzle and
- * its points still work locally either way, the player just won't appear
- * on the (cloud-backed) leaderboard. Only ever keeps the *better*
- * (lower) of the existing and new time -- a slower replay never
- * overwrites a previous good run. firestore.rules enforces this same
- * "only improve" rule server-side too, as defense in depth. */
+/** Submits the signed-in player's time for `date` -- but *only* the
+ * first time this is ever called for that date/player; every call after
+ * that is a no-op. Deliberately first-attempt-only, not "best of": a
+ * player who solves it slowly once then replays already knowing every
+ * answer could otherwise post a fake, too-fast second time. A no-op
+ * while signed out or Firebase isn't configured too -- the daily puzzle
+ * and its points still work locally either way, the player just won't
+ * appear on the (cloud-backed) leaderboard. firestore.rules enforces the
+ * same "create only, no updates" rule server-side too, as defense in
+ * depth against a tampered/replayed request. */
 export async function submitDailyTime(date: string, timeSeconds: number): Promise<void> {
   const user = auth?.currentUser;
   const col = entriesCollection(date);
@@ -43,9 +46,8 @@ export async function submitDailyTime(date: string, timeSeconds: number): Promis
   const ref = doc(col, user.uid);
   try {
     const existing = await getDoc(ref);
-    const existingTime = existing.exists() ? (existing.data().timeSeconds as number) : null;
-    if (typeof existingTime === "number" && existingTime <= timeSeconds) {
-      return; // already have an equal-or-better time on file
+    if (existing.exists()) {
+      return; // already have a time on file -- first attempt only
     }
     await setDoc(ref, {
       displayName: user.displayName || "Player",

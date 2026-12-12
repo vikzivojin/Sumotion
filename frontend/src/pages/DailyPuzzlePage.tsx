@@ -11,7 +11,7 @@ import { todaysDailyDate, weekdayOf } from "../lib/dailyDate";
 import { WEEKDAY_NAMES } from "../lib/dailySchedule";
 import {
   clearDailyProgress,
-  hasClaimedDailyReward,
+  getClaimedDailyAttemptSeconds,
   markDailyRewardClaimed,
   readDailyProgress,
   writeDailyProgress,
@@ -152,8 +152,8 @@ function DailyPuzzleInner({
   );
   const { seconds, display: timerDisplay } = useTimer(completed, restored?.seconds ?? 0);
 
-  const [completedSeconds, setCompletedSeconds] = useState<number | null>(
-    wasAlreadyCompletedOnLoad ? restored?.seconds ?? null : null
+  const [completedSeconds, setCompletedSeconds] = useState<number | null>(() =>
+    getClaimedDailyAttemptSeconds(date)
   );
   const [rankUpTo, setRankUpTo] = useState<string | null>(null);
   // Only pop the "complete!" modal up on its own for a *live* completion --
@@ -163,6 +163,13 @@ function DailyPuzzleInner({
   const [showLeaderboard, setShowLeaderboard] = useState(wasAlreadyCompletedOnLoad);
 
   const recordedCompletionRef = useRef(false);
+  // Set (once, inside the completion effect below -- never recomputed at
+  // render time, since by the time of a later render the first-attempt
+  // check it's based on would itself already be marked claimed) when a
+  // completion is a replay happening *after* the player's real, scored
+  // attempt today. Surfaced in the completion modal so replaying doesn't
+  // look like it worked.
+  const [isUnscoredReplay, setIsUnscoredReplay] = useState(false);
 
   useEffect(() => {
     if (!completed || recordedCompletionRef.current) return;
@@ -170,20 +177,24 @@ function DailyPuzzleInner({
 
     if (wasAlreadyCompletedOnLoad) {
       // Just re-opening a puzzle already solved earlier today -- nothing
-      // new to persist, award, or submit.
+      // new to persist, award, or submit; completedSeconds already holds
+      // the real first-attempt time from this component's initial state.
       return;
     }
 
-    // Persist the final solved board (rather than clearing it) so coming
-    // back to /daily later today shows the finished puzzle instead of a
-    // blank one -- see readDailyProgress/wasAlreadyCompletedOnLoad above.
+    // Keeps the filled-in board visible on a later visit (rather than
+    // resetting to blank) -- but note this is *display* persistence only;
+    // it has no bearing on what counts for scoring/the leaderboard below.
     writeDailyProgress(date, puzzle, values, seconds);
 
-    // Points are awarded exactly once per date, on first completion -- a
-    // later "Play again" can still improve the player's leaderboard time
-    // below, just without paying out points again.
-    if (!hasClaimedDailyReward(date)) {
-      markDailyRewardClaimed(date);
+    const firstAttemptSeconds = getClaimedDailyAttemptSeconds(date);
+    if (firstAttemptSeconds === null) {
+      // The genuine first-ever completion of today's puzzle: award
+      // points, and this is the one and only time that will ever be
+      // submitted to the leaderboard for this date (see
+      // lib/dailyLeaderboard.ts's submitDailyTime and the matching
+      // firestore.rules -- update is blocked entirely server-side too).
+      markDailyRewardClaimed(date, seconds);
       const prevRank = computeRankStatus(readScore()).rank;
       const newScore = addScore(pointsForDaily(puzzle.shape, puzzle.size));
       const newRank = computeRankStatus(newScore).rank;
@@ -191,20 +202,26 @@ function DailyPuzzleInner({
         setRankUpTo(newRank.name);
       }
       syncProgressNow();
-    }
 
-    // Waits for the submission to land before revealing the leaderboard
-    // panel (which immediately turns around and asks Firestore for this
-    // player's own rank/total) -- otherwise that query could race the
-    // submission and undercount today's total by one (itself). The
-    // completion modal itself doesn't wait on this -- it's keyed off
-    // `completed` alone, a few lines below -- so there's no visible delay
-    // for the main "Daily Puzzle Complete!" popup.
-    (async () => {
-      await submitDailyTime(date, seconds);
-      setCompletedSeconds(seconds);
+      // Waits for the submission to land before revealing the leaderboard
+      // panel (which immediately turns around and asks Firestore for this
+      // player's own rank/total) -- otherwise that query could race the
+      // submission and undercount today's total by one (itself). The
+      // completion modal itself doesn't wait on this -- it's keyed off
+      // `completed` alone -- so there's no visible delay for the main
+      // "Daily Puzzle Complete!" popup.
+      (async () => {
+        await submitDailyTime(date, seconds);
+        setCompletedSeconds(seconds);
+        setShowLeaderboard(true);
+      })();
+    } else {
+      // A replay, after the real attempt -- the board shows this run's
+      // result, but the leaderboard still (and only ever) reflects the
+      // original first-attempt time.
+      setIsUnscoredReplay(true);
       setShowLeaderboard(true);
-    })();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [completed, date]);
 
@@ -359,6 +376,12 @@ function DailyPuzzleInner({
               Daily Puzzle Complete!
             </div>
             <div className="puzzle-viewer__complete-time">Solved in {timerDisplay}!</div>
+            {isUnscoredReplay && (
+              <div className="daily-puzzle__replay-note">
+                Only your first attempt each day counts for points and the
+                leaderboard -- this run was just for fun.
+              </div>
+            )}
             {rankUpTo && (
               <div className="puzzle-viewer__complete-rankup">
                 Rank up! Your new rank is {rankUpTo}.
