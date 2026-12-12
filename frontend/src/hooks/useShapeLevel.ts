@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ShapeKind } from "../components/ShapeIcon";
 
 export function storageKey(shape: ShapeKind): string {
@@ -45,13 +45,27 @@ export function writeStoredLevel(shape: ShapeKind, level: number): void {
 /** The player's current level for a shape (defaults to 1), persisted in
  * localStorage. Progression (unlocking level N+1 on completing level N)
  * isn't wired up yet -- this hook just reads/writes the stored value so
- * that piece can be added later without changing the homepage. */
+ * that piece can be added later without changing the homepage.
+ *
+ * Re-reads synchronously *during* render (not via a useEffect) whenever
+ * `shape` itself changes across renders of the same hook instance --
+ * Home.tsx's calls each pass a fixed shape for their whole lifetime, so
+ * this never triggers there, but PlayRoute can switch which shape's level
+ * a single mounted instance is tracking (e.g. choosing a different shape
+ * from the completion popup's "Next puzzle" picker, without the puzzle
+ * route itself unmounting). A useEffect-based update would return the
+ * *previous* shape's level for one extra render after that switch; this
+ * "adjust state while rendering" pattern (React's own term for calling a
+ * setter mid-render, which it bails out and reruns before committing)
+ * keeps it always correct. */
 export function useShapeLevel(shape: ShapeKind): number {
+  const [trackedShape, setTrackedShape] = useState(shape);
   const [level, setLevel] = useState<number>(() => readStoredLevel(shape));
 
-  useEffect(() => {
+  if (shape !== trackedShape) {
+    setTrackedShape(shape);
     setLevel(readStoredLevel(shape));
-  }, [shape]);
+  }
 
   return level;
 }

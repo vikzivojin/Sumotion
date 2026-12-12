@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PuzzleGrid } from "../components/PuzzleGrid";
 import { SHAPE_COLORS } from "../components/ShapeCard";
-import type { ShapeKind } from "../components/ShapeIcon";
+import { ShapeIcon, type ShapeKind } from "../components/ShapeIcon";
 import { computeLayout } from "../lib/layout";
 import { loadPuzzle, type AnyPuzzle } from "../lib/puzzleLoader";
 import { useTimer } from "../hooks/useTimer";
-import { writeStoredLevel } from "../hooks/useShapeLevel";
+import { readStoredLevel, writeStoredLevel } from "../hooks/useShapeLevel";
 import { addChaosPoint, barycentricToColor } from "../lib/chaosGame";
 import { readProgress, writeProgress, clearProgress } from "../lib/puzzleProgress";
 import {
@@ -22,11 +22,18 @@ import { recordCompletion } from "../lib/completionLog";
 import { useScore } from "../hooks/useScore";
 import "./PuzzleViewer.css";
 
+const SHAPES: ShapeKind[] = ["triangle", "square", "hexagon"];
+
 interface PuzzleViewerProps {
   shape: ShapeKind;
   level: number;
   onExit?: () => void;
-  onNext?: () => void;
+  /** Called when the player picks which shape's puzzle to play next from
+   * the completion popup (one of the 3 real shapes, or a random one via
+   * the "?" option) -- the completed shape's own level has already
+   * advanced by the time this can be called, so the popup can show each
+   * shape's correct next level immediately. */
+  onSelectShape?: (shape: ShapeKind) => void;
 }
 
 /** Looks up the puzzle for (shape, level) -- lazily loading that shape's
@@ -34,7 +41,7 @@ interface PuzzleViewerProps {
  * viewer, a brief loading state while the data fetches, or a "not ready
  * yet" placeholder for a level beyond what's been generated (currently
  * levels 1-200 per shape; see lib/puzzleLoader.ts). */
-export function PuzzleViewer({ shape, level, onExit, onNext }: PuzzleViewerProps) {
+export function PuzzleViewer({ shape, level, onExit, onSelectShape }: PuzzleViewerProps) {
   // Tracks which (shape, level) the resolved `result` actually belongs to,
   // alongside the result itself (null = loaded but doesn't exist). Keying
   // off this pair -- rather than a bare "is it loading" flag -- matters
@@ -96,7 +103,7 @@ export function PuzzleViewer({ shape, level, onExit, onNext }: PuzzleViewerProps
       level={level}
       accentColor={accentColor}
       onExit={onExit}
-      onNext={onNext}
+      onSelectShape={onSelectShape}
     />
   );
 }
@@ -107,14 +114,14 @@ function PuzzleViewerInner({
   level,
   accentColor,
   onExit,
-  onNext,
+  onSelectShape,
 }: {
   puzzle: AnyPuzzle;
   shape: ShapeKind;
   level: number;
   accentColor: string;
   onExit?: () => void;
-  onNext?: () => void;
+  onSelectShape?: (shape: ShapeKind) => void;
 }) {
   const layout = useMemo(() => computeLayout(puzzle), [puzzle]);
   const numCells = puzzle.solution.length;
@@ -435,15 +442,35 @@ function PuzzleViewerInner({
               </div>
             )}
             <div className="puzzle-viewer__complete-actions">
-              {onNext && (
-                <button
-                  type="button"
-                  className="puzzle-viewer__complete-button"
-                  style={{ backgroundColor: accentColor }}
-                  onClick={onNext}
-                >
-                  Next Puzzle
-                </button>
+              {onSelectShape && (
+                <div className="puzzle-viewer__next-picker">
+                  <span className="puzzle-viewer__next-picker-label">Next puzzle</span>
+                  <div className="puzzle-viewer__next-picker-shapes">
+                    {SHAPES.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        className="puzzle-viewer__next-picker-shape"
+                        onClick={() => onSelectShape(s)}
+                        aria-label={`Play ${s}, level ${readStoredLevel(s)} next`}
+                      >
+                        <ShapeIcon shape={s} color={SHAPE_COLORS[s]} size={36} />
+                        <span className="puzzle-viewer__next-picker-level">
+                          {readStoredLevel(s)}
+                        </span>
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="puzzle-viewer__next-picker-shape puzzle-viewer__next-picker-shape--random"
+                      onClick={() => onSelectShape(SHAPES[Math.floor(Math.random() * SHAPES.length)])}
+                      aria-label="Play a random shape next"
+                    >
+                      <span className="puzzle-viewer__next-picker-random">?</span>
+                      <span className="puzzle-viewer__next-picker-level">?</span>
+                    </button>
+                  </div>
+                </div>
               )}
               {onExit && (
                 <button

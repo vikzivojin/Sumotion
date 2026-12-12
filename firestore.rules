@@ -29,19 +29,26 @@ service cloud.firestore {
     // look, including a signed-out visitor deciding whether to sign in
     // and play. Writing requires sign-in, and only to your own entry.
     //
-    // Deliberately *first attempt only*: once an entry exists for a uid,
-    // it can never be updated (or deleted) -- only created. The frontend
-    // already only ever submits once, on a player's first completion of
-    // that date (see lib/dailyLeaderboard.ts / pages/DailyPuzzlePage.tsx),
-    // but this is what actually enforces it: without this, a player could
-    // solve it slowly once, then "Play Again" now knowing every answer
-    // and post a fake, too-fast second time.
+    // The *time* is first-attempt-only forever: once an entry exists for
+    // a uid, its timeSeconds can never change -- only created, never
+    // updated to a different value. Without this, a player could solve it
+    // slowly once, then "Play Again" now knowing every answer and post a
+    // fake, too-fast second time. displayName is the one exception: a
+    // player can rename their own already-submitted entry (e.g. toggling
+    // "play anonymously" after already finishing today's puzzle -- see
+    // lib/leaderboardPrivacy.ts / updateLeaderboardDisplayName in
+    // lib/dailyLeaderboard.ts), since that reveals nothing about their
+    // actual solve and can't be used to fake a better time. The update
+    // rule enforces this itself (timeSeconds must stay byte-for-byte the
+    // same before/after) rather than trusting the client to only ever
+    // send a displayName-only write.
     match /dailyScores/{date}/entries/{uid} {
       allow read: if true;
       allow create: if request.auth != null && request.auth.uid == uid
         && request.resource.data.timeSeconds is number
         && request.resource.data.timeSeconds > 0;
-      allow update: if false;
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.timeSeconds == resource.data.timeSeconds;
       allow delete: if false;
     }
 

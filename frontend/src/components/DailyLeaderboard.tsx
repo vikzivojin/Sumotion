@@ -6,8 +6,14 @@ import {
   fetchRankAndTotal,
   fetchTopLeaderboard,
   topPercentile,
+  updateLeaderboardDisplayName,
   type LeaderboardEntry,
 } from "../lib/dailyLeaderboard";
+import {
+  displayNameForLeaderboard,
+  getPlayAnonymously,
+  setPlayAnonymously,
+} from "../lib/leaderboardPrivacy";
 import "./DailyLeaderboard.css";
 
 function formatTime(totalSeconds: number): string {
@@ -36,6 +42,8 @@ export function DailyLeaderboard({ date, myTimeSeconds }: DailyLeaderboardProps)
   const [entries, setEntries] = useState<LeaderboardEntry[] | null>(null);
   const [myRank, setMyRank] = useState<{ rank: number; total: number } | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [anonymous, setAnonymous] = useState(() => getPlayAnonymously());
+  const [renaming, setRenaming] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,6 +68,23 @@ export function DailyLeaderboard({ date, myTimeSeconds }: DailyLeaderboardProps)
       cancelled = true;
     };
   }, [date, myTimeSeconds]);
+
+  function handleToggleAnonymous(next: boolean) {
+    setAnonymous(next);
+    setPlayAnonymously(next);
+    if (!user) return;
+    // Renames today's entry in place too (not just future submissions),
+    // if one already exists -- updateLeaderboardDisplayName is a no-op
+    // when there's nothing yet to rename. Re-fetches the list afterward
+    // so the visible board reflects it immediately rather than waiting
+    // for the next unrelated refresh.
+    const newName = displayNameForLeaderboard(user.displayName);
+    setRenaming(true);
+    updateLeaderboardDisplayName(date, newName)
+      .then(() => fetchTopLeaderboard(date))
+      .then((rows) => setEntries(rows))
+      .finally(() => setRenaming(false));
+  }
 
   async function handleSignIn() {
     if (signingIn) return;
@@ -106,6 +131,25 @@ export function DailyLeaderboard({ date, myTimeSeconds }: DailyLeaderboardProps)
           >
             Sign in with Google
           </button>
+        </div>
+      )}
+
+      {!loading && user && (
+        <div className="daily-leaderboard__privacy">
+          <label className="daily-leaderboard__privacy-label">
+            <input
+              type="checkbox"
+              checked={anonymous}
+              disabled={renaming}
+              onChange={(e) => handleToggleAnonymous(e.target.checked)}
+            />
+            Hide my name (show as &quot;Anonymous&quot; on the leaderboard)
+          </label>
+          <p className="daily-leaderboard__privacy-note">
+            {renaming
+              ? "Updating…"
+              : "Changes the name on any entry you've already submitted too -- never the recorded time."}
+          </p>
         </div>
       )}
 

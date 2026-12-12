@@ -12,6 +12,7 @@ import {
   where,
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
+import { displayNameForLeaderboard } from "./leaderboardPrivacy";
 
 /** One row of the daily leaderboard. `timeSeconds` is how long that
  * player took to solve the day's puzzle -- lower is better, there's no
@@ -36,8 +37,10 @@ function entriesCollection(date: string) {
  * while signed out or Firebase isn't configured too -- the daily puzzle
  * and its points still work locally either way, the player just won't
  * appear on the (cloud-backed) leaderboard. firestore.rules enforces the
- * same "create only, no updates" rule server-side too, as defense in
- * depth against a tampered/replayed request. */
+ * same "create only" rule for `timeSeconds` server-side too, as defense
+ * in depth against a tampered/replayed request -- displayName is the one
+ * field that stays editable afterward, see updateLeaderboardDisplayName
+ * below. */
 export async function submitDailyTime(date: string, timeSeconds: number): Promise<void> {
   const user = auth?.currentUser;
   const col = entriesCollection(date);
@@ -50,12 +53,43 @@ export async function submitDailyTime(date: string, timeSeconds: number): Promis
       return; // already have a time on file -- first attempt only
     }
     await setDoc(ref, {
-      displayName: user.displayName || "Player",
+      // Whatever the "play anonymously" toggle is set to right now wins
+      // for the initial submission -- it can still be changed afterward
+      // (see updateLeaderboardDisplayName), this is just the starting
+      // value.
+      displayName: displayNameForLeaderboard(user.displayName),
       timeSeconds,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
     console.error("[dailyLeaderboard] submitDailyTime failed for", date, err);
+  }
+}
+
+/** Renames the signed-in player's *already-submitted* entry for `date`,
+ * in place -- used when they flip the "play anonymously" toggle after
+ * they've already finished that day's puzzle, so the leaderboard reflects
+ * their new choice immediately instead of only from the next day on. Only
+ * ever touches displayName: firestore.rules separately enforces that an
+ * update can never change timeSeconds, so even a tampered client request
+ * trying to sneak a different time through this path is rejected
+ * server-side -- the recorded time stays locked in forever, only who it's
+ * attributed to can change. A no-op if there's no existing entry yet for
+ * this date (nothing to rename), or signed out/unconfigured. */
+export async function updateLeaderboardDisplayName(date: string, displayName: string): Promise<void> {
+  const user = auth?.currentUser;
+  const col = entriesCollection(date);
+  if (!user || !col) return;
+
+  const ref = doc(col, user.uid);
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      return; // hasn't submitted a time for this date yet -- nothing to rename
+    }
+    await setDoc(ref, { displayName, updatedAt: serverTimestamp() }, { merge: true });
+  } catch (err) {
+    console.error("[dailyLeaderboard] updateLeaderboardDisplayName failed for", date, err);
   }
 }
 

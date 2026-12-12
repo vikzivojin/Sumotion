@@ -127,6 +127,19 @@ Nothing else to configure -- it reuses the same Google sign-in from steps
 3 and 5. Anyone can *view* a day's leaderboard (even signed out); signing
 in is only required to *submit* a time to it.
 
+A player's recorded *time* for a date is permanent the moment it's first
+submitted -- the rules only ever allow creating that field, never
+changing it, so nobody can quietly post a faster fake time later. Their
+*name* on that same entry is the one thing that stays editable
+afterward -- flipping the "play anonymously" toggle (see the leaderboard
+panel itself) renames an already-submitted entry in place, and the rules
+enforce that this kind of update can never touch `timeSeconds`, only
+`displayName`. If you're republishing `firestore.rules` for an earlier
+version of this project, make sure the current file's `allow update` line
+for `dailyScores/{date}/entries/{uid}` made it into what you paste --
+an older copy may still say `allow update: if false`, which would make
+"play anonymously" silently fail to rename an already-played day.
+
 ## 10. Publish the completions rules (admin "Puzzles Played")
 
 The admin page's new "Puzzles Played" section adds one more thing to
