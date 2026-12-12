@@ -1,0 +1,123 @@
+.daily-leaderboard {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 1.25rem 1.5rem 1.5rem;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+.daily-leaderboard__title {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-align: center;
+  color: #111827;
+}
+
+.daily-leaderboard__my-rank {
+  margin: 0 0 0.25rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #374151;
+  text-align: center;
+}
+
+.daily-leaderboard__percentile {
+  margin: 0 0 0.9rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #92400e;
+  background: #fef3c7;
+  border-radius: 8px;
+  padding: 0.5rem 0.85rem;
+  text-align: center;
+}
+
+.daily-leaderboard__signin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.daily-leaderboard__signin p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #6b7280;
+}
+
+.daily-leaderboard__signin-button {
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #374151;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.45rem 1rem;
+  cursor: pointer;
+}
+
+.daily-leaderboard__signin-button:hover:not(:disabled) {
+  background: #f9fafb;
+}
+
+.daily-leaderboard__signin-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.daily-leaderboard__status {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #9ca3af;
+  text-align: center;
+  padding: 0.5rem 0;
+}
+
+.daily-leaderboard__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.daily-leaderboard__row {
+  display: grid;
+  grid-template-columns: 2.25rem 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.3rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.daily-leaderboard__row--me {
+  background: #eff6ff;
+  font-weight: 700;
+}
+
+.daily-leaderboard__rank {
+  color: #9ca3af;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.daily-leaderboard__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #1f2937;
+}
+
+.daily-leaderboard__time {
+  font-variant-numeric: tabular-nums;
+  color: #374151;
+}

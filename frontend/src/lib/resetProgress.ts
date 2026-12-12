@@ -1,6 +1,7 @@
 import type { ShapeKind } from "../components/ShapeIcon";
 import { storageKey } from "../hooks/useShapeLevel";
 import { CHAOS_STORAGE_KEY } from "./chaosGame";
+import { clearAllStoredDailyProgress } from "./dailyProgress";
 import { clearAllStoredProgress } from "./puzzleProgress";
 import { clearScore } from "./score";
 
@@ -21,4 +22,5 @@ export function clearAllProgress(): void {
   }
   clearScore();
   clearAllStoredProgress();
+  clearAllStoredDailyProgress();
 }

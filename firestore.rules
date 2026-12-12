@@ -21,5 +21,29 @@ service cloud.firestore {
       allow read: if request.auth != null
         && request.auth.uid in ["CN8SUjufEkTkIlsOAZ1h3lQHfCR2"];
     }
+
+    // One subcollection per calendar date (e.g. dailyScores/2026-12-12),
+    // holding one entry per player who's submitted a time for that day's
+    // daily puzzle. Deliberately public read (display name + solve time
+    // only, nothing sensitive) -- like a scoreboard on a wall, anyone can
+    // look, including a signed-out visitor deciding whether to sign in
+    // and play. Writing requires sign-in, and only to your own entry.
+    //
+    // An update is only ever allowed to *improve* (strictly lower) the
+    // stored time -- the frontend already only calls this when it has a
+    // better time (see lib/dailyLeaderboard.ts), but this repeats that
+    // check server-side so a replayed/tampered request can't overwrite a
+    // good run with a worse one.
+    match /dailyScores/{date}/entries/{uid} {
+      allow read: if true;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.timeSeconds is number
+        && request.resource.data.timeSeconds > 0;
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.timeSeconds is number
+        && request.resource.data.timeSeconds > 0
+        && request.resource.data.timeSeconds <= resource.data.timeSeconds;
+      allow delete: if false;
+    }
   }
 }

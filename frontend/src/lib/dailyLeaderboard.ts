@@ -1,0 +1,115 @@
+import {
+  collection,
+  doc,
+  getCountFromServer,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+} from "firebase/firestore";
+import { auth, db } from "./firebase";
+
+/** One row of the daily leaderboard. `timeSeconds` is how long that
+ * player took to solve the day's puzzle -- lower is better, there's no
+ * separate "score" for the leaderboard itself (see lib/score.ts for the
+ * player's overall point total, which a daily completion also adds to). */
+export interface LeaderboardEntry {
+  uid: string;
+  displayName: string;
+  timeSeconds: number;
+}
+
+function entriesCollection(date: string) {
+  if (!db) return null;
+  return collection(db, "dailyScores", date, "entries");
+}
+
+/** Submits (or improves) the signed-in player's time for `date`. A no-op
+ * while signed out or Firebase isn't configured -- the daily puzzle and
+ * its points still work locally either way, the player just won't appear
+ * on the (cloud-backed) leaderboard. Only ever keeps the *better*
+ * (lower) of the existing and new time -- a slower replay never
+ * overwrites a previous good run. firestore.rules enforces this same
+ * "only improve" rule server-side too, as defense in depth. */
+export async function submitDailyTime(date: string, timeSeconds: number): Promise<void> {
+  const user = auth?.currentUser;
+  const col = entriesCollection(date);
+  if (!user || !col) return;
+
+  const ref = doc(col, user.uid);
+  try {
+    const existing = await getDoc(ref);
+    const existingTime = existing.exists() ? (existing.data().timeSeconds as number) : null;
+    if (typeof existingTime === "number" && existingTime <= timeSeconds) {
+      return; // already have an equal-or-better time on file
+    }
+    await setDoc(ref, {
+      displayName: user.displayName || "Player",
+      timeSeconds,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    console.error("[dailyLeaderboard] submitDailyTime failed for", date, err);
+  }
+}
+
+/** The fastest `max` times for `date`, ascending (rank 1 first). Empty
+ * (rather than throwing) if Firebase isn't configured, there's no
+ * connectivity, or nobody's played yet. */
+export async function fetchTopLeaderboard(date: string, max = 100): Promise<LeaderboardEntry[]> {
+  const col = entriesCollection(date);
+  if (!col) return [];
+  try {
+    const q = query(col, orderBy("timeSeconds", "asc"), limit(max));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({
+      uid: d.id,
+      displayName: (d.data().displayName as string) || "Player",
+      timeSeconds: d.data().timeSeconds as number,
+    }));
+  } catch (err) {
+    console.error("[dailyLeaderboard] fetchTopLeaderboard failed for", date, err);
+    return [];
+  }
+}
+
+/** Where `timeSeconds` would rank among everyone who's played `date` so
+ * far, as (rank, total) -- rank 1 means fastest. Uses count-aggregation
+ * queries (cheap, no need to fetch every entry) rather than downloading
+ * the whole leaderboard just to count it. Null if it can't be determined
+ * (Firebase unconfigured, offline, etc.) -- callers should just omit the
+ * percentile line in that case rather than guessing. */
+export async function fetchRankAndTotal(
+  date: string,
+  timeSeconds: number
+): Promise<{ rank: number; total: number } | null> {
+  const col = entriesCollection(date);
+  if (!col) return null;
+  try {
+    const [totalSnap, fasterSnap] = await Promise.all([
+      getCountFromServer(col),
+      getCountFromServer(query(col, where("timeSeconds", "<", timeSeconds))),
+    ]);
+    const total = totalSnap.data().count;
+    const faster = fasterSnap.data().count;
+    if (total === 0) return null;
+    return { rank: faster + 1, total };
+  } catch (err) {
+    console.error("[dailyLeaderboard] fetchRankAndTotal failed for", date, err);
+    return null;
+  }
+}
+
+/** "You are in the top X% of players today" only makes sense -- and only
+ * feels good -- below the halfway mark; see the wording rule this
+ * implements in DailyLeaderboard.tsx. Null means don't show the line at
+ * all (either the percentile couldn't be determined, or it's over 50%). */
+export function topPercentile(rank: number, total: number): number | null {
+  if (total <= 0) return null;
+  const percentile = Math.ceil((rank / total) * 100);
+  return percentile <= 50 ? percentile : null;
+}

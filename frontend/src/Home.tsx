@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ShapeCard } from "./components/ShapeCard";
+import { DailyCard } from "./components/DailyCard";
 import { ChaosTriangle } from "./components/ChaosTriangle";
 import { OptionsMenu } from "./components/OptionsMenu";
 import type { ShapeKind } from "./components/ShapeIcon";
@@ -104,6 +105,7 @@ export function Home() {
             onSelect={handleSelect}
           />
         ))}
+        <DailyCard />
       </div>
     </main>
   );

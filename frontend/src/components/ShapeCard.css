@@ -38,11 +38,15 @@
   stroke-linecap: round;
   stroke-dasharray: 604;
   stroke-dashoffset: 604;
-  transition: stroke-dashoffset 1s linear;
+  /* Used when the mouse leaves -- the outline un-draws twice as fast as it
+     draws in, so it feels like a quick fade rather than a slow rewind. */
+  transition: stroke-dashoffset 0.25s linear;
 }
 
 .shape-card:hover .shape-card__outline path {
   stroke-dashoffset: 0;
+  /* Used when the mouse arrives -- drawing the outline in. */
+  transition: stroke-dashoffset 0.5s linear;
 }
 
 .shape-card__level {

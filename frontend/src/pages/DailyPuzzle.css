@@ -1,0 +1,40 @@
+.daily-puzzle__leaderboard-toggle {
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #374151;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.4rem 1rem;
+  cursor: pointer;
+}
+
+.daily-puzzle__leaderboard-toggle:hover {
+  background: #f9fafb;
+}
+
+.daily-puzzle__play-again {
+  border: none;
+  border-radius: 8px;
+  background: #d97706;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.6rem 1.25rem;
+  cursor: pointer;
+}
+
+.daily-puzzle__play-again:hover {
+  background: #b45309;
+}
+
+/* The daily completion modal has one extra action (Play Again) compared
+ * to the campaign one, so its three buttons wrap onto two lines on
+ * narrow screens instead of squeezing into one. */
+.daily-puzzle__complete-modal .puzzle-viewer__complete-actions {
+  flex-wrap: wrap;
+}
+
+.daily-puzzle__complete-modal .puzzle-viewer__complete-button {
+  flex: 1 1 8rem;
+}

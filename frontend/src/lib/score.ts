@@ -52,6 +52,17 @@ export function addScore(points: number): number {
   return next;
 }
 
+/** Extra points a daily-puzzle completion is worth on top of whatever its
+ * shape/size would normally award (see pointsForPuzzle) -- daily puzzles
+ * are harder to come back to every day, so they pay a flat bonus. */
+export const DAILY_BONUS_POINTS = 15;
+
+/** How many points completing *today's* daily puzzle is worth: the same
+ * as a campaign puzzle of that shape/size, plus the daily bonus. */
+export function pointsForDaily(shape: Shape, size: number): number {
+  return pointsForPuzzle(shape, size) + DAILY_BONUS_POINTS;
+}
+
 /** Points deducted from the player's score each time they use a hint. */
 export const HINT_COST = 10;
 

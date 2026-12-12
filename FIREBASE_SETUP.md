@@ -112,3 +112,17 @@ as admin, before doing this -- that's how you'll get your UID.
 Only the UID(s) listed in `firestore.rules` can actually read other
 players' data -- `VITE_ADMIN_UIDS` just decides what the page *shows*; the
 real lock is in the database rules.
+
+## 9. Publish the daily-puzzle leaderboard rules
+
+The Daily section (homepage's "Daily Puzzle" card) adds one more thing to
+`firestore.rules`: a public `dailyScores/{date}/entries/{uid}` collection
+that powers each day's leaderboard. It's already in the repo's
+`firestore.rules` alongside the `users/{uid}` rule from step 4 -- you just
+need to publish the updated file (same as step 4: paste the whole current
+`firestore.rules` into the Firebase console's **Firestore Database ->
+Rules** tab and **Publish**) if you haven't already since this was added.
+
+Nothing else to configure -- it reuses the same Google sign-in from steps
+3 and 5. Anyone can *view* a day's leaderboard (even signed out); signing
+in is only required to *submit* a time to it.
