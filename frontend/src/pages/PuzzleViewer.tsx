@@ -18,6 +18,7 @@ import {
 } from "../lib/score";
 import { computeRankStatus } from "../lib/rank";
 import { syncProgressNow } from "../lib/cloudProgress";
+import { recordCompletion } from "../lib/completionLog";
 import { useScore } from "../hooks/useScore";
 import "./PuzzleViewer.css";
 
@@ -199,6 +200,7 @@ function PuzzleViewerInner({
       // and the chaos point already capture that this puzzle is done.
       clearProgress(shape, level);
       syncProgressNow();
+      recordCompletion(shape);
     }
   }, [completed, shape, level]);
 

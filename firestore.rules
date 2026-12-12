@@ -44,5 +44,22 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if false;
     }
+
+    // One document per puzzle completion (campaign or daily), for the
+    // hidden admin page's "Puzzles Played" counts. Write-only for
+    // everyone but the admin UID(s) above (which can also read, to
+    // compute the counts) -- a player can log their own completions but
+    // never read anyone else's, and never change or remove one once
+    // logged, so this can't become a way to snoop on or falsify another
+    // player's activity after the fact.
+    match /completions/{id} {
+      allow read: if request.auth != null
+        && request.auth.uid in ["CN8SUjufEkTkIlsOAZ1h3lQHfCR2"];
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.bucket in ["triangle", "square", "hexagon", "daily"]
+        && request.resource.data.completedAt is timestamp;
+      allow update, delete: if false;
+    }
   }
 }

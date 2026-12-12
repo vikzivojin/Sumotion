@@ -5,7 +5,39 @@ import { isAdminUid } from "../lib/adminAuth";
 import { signInWithGoogle, signOutUser } from "../lib/authService";
 import { type AdminUserRow, fetchAllUserDocs } from "../lib/cloudProgress";
 import { computeRankStatus } from "../lib/rank";
+import {
+  easternDayBounds,
+  easternMonthBounds,
+  easternYearBounds,
+  todaysDailyDate,
+} from "../lib/dailyDate";
+import { type CompletionCounts, fetchCompletionCounts } from "../lib/completionLog";
 import "./AdminPage.css";
+
+type Granularity = "day" | "month" | "year";
+
+/** Finds a bare "https://..." URL inside an error message and renders it
+ * as a clickable link, with the rest as plain text either side. Firestore's
+ * own "this query needs an index" error conveniently embeds a direct
+ * console link that creates it with one click -- the very first time the
+ * Puzzles Played counts are ever queried, that link (not anything in this
+ * codebase) is the actual fix, so it needs to be clickable rather than
+ * buried in a wall of raw error text. */
+function ErrorMessage({ message }: { message: string }) {
+  const match = message.match(/https:\/\/\S+/);
+  if (!match) return <>{message}</>;
+  const url = match[0];
+  const [before, after] = [message.slice(0, match.index), message.slice((match.index ?? 0) + url.length)];
+  return (
+    <>
+      {before}
+      <a href={url} target="_blank" rel="noreferrer">
+        {url}
+      </a>
+      {after}
+    </>
+  );
+}
 
 /** Hidden data-only view for the app's operator. Reachable only by typing
  * /admin directly -- there's deliberately no link to it anywhere in the UI.
@@ -20,6 +52,12 @@ export function AdminPage() {
   const [rows, setRows] = useState<AdminUserRow[] | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [fetching, setFetching] = useState(false);
+
+  const [playedDate, setPlayedDate] = useState(() => todaysDailyDate());
+  const [granularity, setGranularity] = useState<Granularity>("day");
+  const [counts, setCounts] = useState<CompletionCounts | null>(null);
+  const [countsError, setCountsError] = useState<string | null>(null);
+  const [countsLoading, setCountsLoading] = useState(false);
 
   const admin = isAdminUid(user?.uid);
 
@@ -45,6 +83,34 @@ export function AdminPage() {
       cancelled = true;
     };
   }, [admin]);
+
+  useEffect(() => {
+    if (!admin) return;
+    let cancelled = false;
+    setCountsLoading(true);
+    setCountsError(null);
+    const [start, end] =
+      granularity === "day"
+        ? easternDayBounds(playedDate)
+        : granularity === "month"
+          ? easternMonthBounds(playedDate)
+          : easternYearBounds(playedDate);
+    fetchCompletionCounts(start, end)
+      .then((data) => {
+        if (cancelled) return;
+        setCounts(data);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setCountsError(err instanceof Error ? err.message : "Failed to load play counts.");
+      })
+      .finally(() => {
+        if (!cancelled) setCountsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [admin, playedDate, granularity]);
 
   if (loading) {
     return (
@@ -141,6 +207,70 @@ export function AdminPage() {
       )}
 
       {rows && rows.length === 0 && !fetching && <p>No accounts have signed in yet.</p>}
+
+      <section className="admin-page__section">
+        <h2>Puzzles Played</h2>
+
+        <div className="admin-page__played-controls">
+          <input
+            type="date"
+            className="admin-page__date-input"
+            value={playedDate}
+            onChange={(event) => setPlayedDate(event.target.value)}
+            aria-label="Date"
+          />
+          <div className="admin-page__granularity" role="group" aria-label="Time range">
+            {(
+              [
+                ["day", "Daily"],
+                ["month", "Monthly"],
+                ["year", "Annual"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={
+                  granularity === value
+                    ? "admin-page__granularity-button admin-page__granularity-button--active"
+                    : "admin-page__granularity-button"
+                }
+                onClick={() => setGranularity(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {countsLoading && <p>Loading play counts…</p>}
+        {countsError && (
+          <p className="admin-page__error">
+            <ErrorMessage message={countsError} />
+          </p>
+        )}
+
+        {counts && !countsLoading && (
+          <div className="admin-page__played-counts">
+            <div className="admin-page__played-stat">
+              <span className="admin-page__played-value">{counts.square}</span>
+              <span className="admin-page__played-label">Square</span>
+            </div>
+            <div className="admin-page__played-stat">
+              <span className="admin-page__played-value">{counts.triangle}</span>
+              <span className="admin-page__played-label">Triangle</span>
+            </div>
+            <div className="admin-page__played-stat">
+              <span className="admin-page__played-value">{counts.hexagon}</span>
+              <span className="admin-page__played-label">Hexagon</span>
+            </div>
+            <div className="admin-page__played-stat admin-page__played-stat--daily">
+              <span className="admin-page__played-value">{counts.daily}</span>
+              <span className="admin-page__played-label">Daily</span>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -126,3 +126,27 @@ Rules** tab and **Publish**) if you haven't already since this was added.
 Nothing else to configure -- it reuses the same Google sign-in from steps
 3 and 5. Anyone can *view* a day's leaderboard (even signed out); signing
 in is only required to *submit* a time to it.
+
+## 10. Publish the completions rules (admin "Puzzles Played")
+
+The admin page's new "Puzzles Played" section adds one more thing to
+`firestore.rules`: a `completions/{id}` collection that logs one document
+per puzzle completion (which shape, or "daily"), so the admin page can
+count how many of each were played in a given day/month/year. It's
+already in the repo's `firestore.rules` -- publish the updated file the
+same way as before (paste the whole current `firestore.rules` into the
+Firebase console's **Firestore Database -> Rules** tab and **Publish**)
+if you haven't already since this was added.
+
+The first time you open `/admin` and look at "Puzzles Played", Firestore
+will most likely show an error saying the query needs an index -- this is
+normal for a brand-new collection, not a bug. The error includes a direct
+link that creates the exact index needed with one click:
+
+1. Click the link in the error message (it opens the Firebase console
+   with the index's fields already filled in).
+2. Click **Create Index**.
+3. Wait a minute or two for Firestore to finish building it (it shows as
+   "Building" then "Enabled" in **Firestore Database -> Indexes**).
+4. Reload `/admin` -- the counts should load normally from then on. This
+   is a one-time setup step; you won't see the error again afterward.

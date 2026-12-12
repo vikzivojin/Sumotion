@@ -33,6 +33,43 @@ export interface AdminUserRow extends ProgressSnapshot, AccountProfileFields {
   uid: string;
 }
 
+/** Firestore rejects a "nested array" outright -- an array whose elements
+ * are themselves bare arrays -- and `chaosPoints` is exactly that
+ * (BarycentricPoint = [number, number, number], so chaosPoints is an
+ * array of arrays). Every write that included even one real chaos point
+ * was silently failing (caught, logged to the console only) for exactly
+ * this reason. Everywhere else in the app -- localStorage, chaosGame.ts --
+ * keeps using the plain tuple form; only this Firestore read/write
+ * boundary needs to know about the restriction, by converting each tuple
+ * to/from a plain {a,b,c} object (an array of *objects* is fine). */
+interface ChaosPointDoc {
+  a: number;
+  b: number;
+  c: number;
+}
+
+function chaosPointsToDoc(points: BarycentricPoint[]): ChaosPointDoc[] {
+  return points.map(([a, b, c]) => ({ a, b, c }));
+}
+
+function chaosPointsFromDoc(value: unknown): BarycentricPoint[] {
+  if (!Array.isArray(value)) return [];
+  const points: BarycentricPoint[] = [];
+  for (const entry of value) {
+    if (
+      entry &&
+      typeof entry === "object" &&
+      typeof (entry as Partial<ChaosPointDoc>).a === "number" &&
+      typeof (entry as Partial<ChaosPointDoc>).b === "number" &&
+      typeof (entry as Partial<ChaosPointDoc>).c === "number"
+    ) {
+      const { a, b, c } = entry as ChaosPointDoc;
+      points.push([a, b, c]);
+    }
+  }
+  return points;
+}
+
 export function buildLocalSnapshot(): ProgressSnapshot {
   const levels = {} as Record<ShapeKind, number>;
   for (const shape of SHAPES) {
@@ -72,7 +109,12 @@ export async function pullOrInitCloudDoc(
 
   const existing = await getDoc(ref);
   if (existing.exists()) {
-    const data = existing.data() as ProgressSnapshot;
+    const raw = existing.data();
+    const data: ProgressSnapshot = {
+      score: raw.score ?? 0,
+      levels: raw.levels ?? ({ triangle: 1, square: 1, hexagon: 1 } as Record<ShapeKind, number>),
+      chaosPoints: chaosPointsFromDoc(raw.chaosPoints),
+    };
     applySnapshotToLocal(data);
     // Still refresh the display-name/email metadata on an existing doc --
     // these can change (renamed Google account, etc.) and cost nothing to
@@ -90,7 +132,12 @@ export async function pullOrInitCloudDoc(
   // very hard to notice after the fact otherwise.
   console.info("[cloudProgress] seeding new account doc for", uid, local);
   try {
-    await setDoc(ref, { ...local, ...profile, updatedAt: serverTimestamp() });
+    await setDoc(ref, {
+      ...local,
+      chaosPoints: chaosPointsToDoc(local.chaosPoints),
+      ...profile,
+      updatedAt: serverTimestamp(),
+    });
   } catch (err) {
     console.error("[cloudProgress] failed to seed new account doc for", uid, err);
     throw err;
@@ -123,7 +170,12 @@ export async function syncProgressNow(): Promise<void> {
   const snapshot = buildLocalSnapshot();
   const profile: AccountProfileFields = { email: user.email, displayName: user.displayName };
   try {
-    await setDoc(ref, { ...snapshot, ...profile, updatedAt: serverTimestamp() });
+    await setDoc(ref, {
+      ...snapshot,
+      chaosPoints: chaosPointsToDoc(snapshot.chaosPoints),
+      ...profile,
+      updatedAt: serverTimestamp(),
+    });
   } catch (err) {
     // Best-effort: a failed push (offline, transient error) shouldn't
     // break the game -- local storage is still fine for this session, and
@@ -144,12 +196,12 @@ export async function fetchAllUserDocs(): Promise<AdminUserRow[]> {
   const snap = await getDocs(collection(db, "users"));
   const rows: AdminUserRow[] = [];
   snap.forEach((docSnap) => {
-    const data = docSnap.data() as Partial<ProgressSnapshot & AccountProfileFields>;
+    const data = docSnap.data();
     rows.push({
       uid: docSnap.id,
       score: data.score ?? 0,
       levels: data.levels ?? ({ triangle: 1, square: 1, hexagon: 1 } as Record<ShapeKind, number>),
-      chaosPoints: data.chaosPoints ?? [],
+      chaosPoints: chaosPointsFromDoc(data.chaosPoints),
       email: data.email ?? null,
       displayName: data.displayName ?? null,
     });

@@ -95,3 +95,93 @@
   font-size: 0.75rem;
   color: #9ca3af;
 }
+
+.admin-page__section {
+  margin-top: 2.5rem;
+  padding-top: 2rem;
+  border-top: 1px solid #e5e7eb;
+}
+
+.admin-page__section h2 {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+}
+
+.admin-page__played-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.admin-page__date-input {
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #111827;
+  font-size: 0.85rem;
+}
+
+.admin-page__granularity {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.admin-page__granularity-button {
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #6b7280;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-page__granularity-button:hover {
+  background: #f3f4f6;
+}
+
+.admin-page__granularity-button--active {
+  background: #111827;
+  border-color: #111827;
+  color: #ffffff;
+}
+
+.admin-page__played-counts {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.admin-page__played-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-width: 7rem;
+  padding: 1rem 1.25rem;
+  border-radius: 10px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+}
+
+.admin-page__played-stat--daily {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.admin-page__played-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.admin-page__played-label {
+  font-size: 0.8rem;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}

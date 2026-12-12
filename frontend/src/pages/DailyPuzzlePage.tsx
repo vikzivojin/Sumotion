@@ -19,6 +19,8 @@ import {
 import { addScore, pointsForDaily, readScore } from "../lib/score";
 import { computeRankStatus } from "../lib/rank";
 import { syncProgressNow } from "../lib/cloudProgress";
+import { addChaosPoint } from "../lib/chaosGame";
+import { recordCompletion } from "../lib/completionLog";
 import { submitDailyTime } from "../lib/dailyLeaderboard";
 import "./PuzzleViewer.css";
 import "./DailyPuzzle.css";
@@ -195,6 +197,11 @@ function DailyPuzzleInner({
       // lib/dailyLeaderboard.ts's submitDailyTime and the matching
       // firestore.rules -- update is blocked entirely server-side too).
       markDailyRewardClaimed(date, seconds);
+      // Moves the homepage chaos-triangle dot toward this puzzle's shape,
+      // exactly like a campaign completion does -- the daily puzzle is
+      // still a completion of that shape, it just doesn't advance that
+      // shape's campaign level.
+      addChaosPoint(puzzle.shape);
       const prevRank = computeRankStatus(readScore()).rank;
       const newScore = addScore(pointsForDaily(puzzle.shape, puzzle.size));
       const newRank = computeRankStatus(newScore).rank;
@@ -202,6 +209,7 @@ function DailyPuzzleInner({
         setRankUpTo(newRank.name);
       }
       syncProgressNow();
+      recordCompletion("daily");
 
       // Waits for the submission to land before revealing the leaderboard
       // panel (which immediately turns around and asks Firestore for this
