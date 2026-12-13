@@ -44,6 +44,7 @@ export function DailyLeaderboard({ date, myTimeSeconds }: DailyLeaderboardProps)
   const [signingIn, setSigningIn] = useState(false);
   const [anonymous, setAnonymous] = useState(() => getPlayAnonymously());
   const [renaming, setRenaming] = useState(false);
+  const [renameError, setRenameError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -72,6 +73,7 @@ export function DailyLeaderboard({ date, myTimeSeconds }: DailyLeaderboardProps)
   function handleToggleAnonymous(next: boolean) {
     setAnonymous(next);
     setPlayAnonymously(next);
+    setRenameError(false);
     if (!user) return;
     // Renames today's entry in place too (not just future submissions),
     // if one already exists -- updateLeaderboardDisplayName is a no-op
@@ -81,7 +83,10 @@ export function DailyLeaderboard({ date, myTimeSeconds }: DailyLeaderboardProps)
     const newName = displayNameForLeaderboard(user.displayName);
     setRenaming(true);
     updateLeaderboardDisplayName(date, newName)
-      .then(() => fetchTopLeaderboard(date))
+      .then((ok) => {
+        if (!ok) setRenameError(true);
+        return fetchTopLeaderboard(date);
+      })
       .then((rows) => setEntries(rows))
       .finally(() => setRenaming(false));
   }
@@ -145,11 +150,12 @@ export function DailyLeaderboard({ date, myTimeSeconds }: DailyLeaderboardProps)
             />
             Hide my name (show as &quot;Anonymous&quot; on the leaderboard)
           </label>
-          <p className="daily-leaderboard__privacy-note">
-            {renaming
-              ? "Updating…"
-              : "Changes the name on any entry you've already submitted too -- never the recorded time."}
-          </p>
+          {renaming && <p className="daily-leaderboard__privacy-note">Updating…</p>}
+          {!renaming && renameError && (
+            <p className="daily-leaderboard__privacy-note daily-leaderboard__privacy-note--error">
+              Couldn&apos;t update your name on today&apos;s leaderboard -- check your connection and try again.
+            </p>
+          )}
         </div>
       )}
 

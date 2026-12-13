@@ -103,6 +103,11 @@
   color: #9ca3af;
 }
 
+.daily-leaderboard__privacy-note--error {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
 .daily-leaderboard__status {
   margin: 0;
   font-size: 0.9rem;

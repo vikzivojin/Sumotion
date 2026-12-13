@@ -76,3 +76,63 @@
   background: #d97706;
   transition: width 0.3s ease;
 }
+
+/* Narrow (phone) viewports: these badges are fixed in the corners at a
+   constant offset regardless of screen width, so on a phone they can
+   otherwise collide with each other and with whatever page content sits
+   near the top (the Home title, or the puzzle header's back
+   button/title/timer -- see index.css's --badge-clearance, which pushes
+   that content below the badges instead). Shrinking the badges here
+   keeps that clearance (and the chance of the two badges overlapping
+   each other on a very narrow phone) as small as possible. */
+@media (max-width: 600px) {
+  .rank-badge {
+    top: 0.6rem;
+    left: 0.6rem;
+    min-width: 0;
+    /* Caps how wide this can grow for a long rank name (e.g.
+       "Hypersphere") plus a big score -- without this it can grow wide
+       enough to collide with AccountBadge in the opposite corner on a
+       narrow phone. The name truncates with an ellipsis below instead;
+       the score (the more useful number) always stays fully visible. */
+    max-width: 44vw;
+    box-sizing: border-box;
+    padding: 0.4rem 0.55rem;
+    gap: 0.3rem;
+  }
+
+  .rank-badge__label {
+    font-size: 0.62rem;
+  }
+
+  .rank-badge__name-group {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .rank-badge__name {
+    font-size: 0.8rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rank-badge__score {
+    font-size: 0.68rem;
+    flex: 0 0 auto;
+  }
+
+  .rank-badge__row {
+    gap: 0.5rem;
+  }
+
+  .rank-icon {
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+
+  .rank-badge__bar-track {
+    height: 0.28rem;
+  }
+}

@@ -9,6 +9,17 @@
   padding: 1.5rem 1rem 3rem;
 }
 
+/* RankBadge/AccountBadge are fixed in the corners -- on a narrow phone
+   (where this view fills the whole width, since max-width above no
+   longer constrains it) the header row below otherwise renders right
+   underneath them: the back button behind RankBadge, the timer behind
+   AccountBadge. Pushing the header down clears both. */
+@media (max-width: 600px) {
+  .puzzle-viewer {
+    padding-top: 5.5rem;
+  }
+}
+
 .puzzle-viewer__header {
   display: flex;
   align-items: center;

@@ -4,6 +4,14 @@
   padding: 3rem 1.25rem 4rem;
 }
 
+/* See the matching comment in PuzzleViewer.css -- same fixed-position
+   RankBadge/AccountBadge, same narrow-phone collision with the heading. */
+@media (max-width: 600px) {
+  .privacy-page {
+    padding-top: 5.5rem;
+  }
+}
+
 .privacy-page__content {
   width: 100%;
   max-width: 38rem;

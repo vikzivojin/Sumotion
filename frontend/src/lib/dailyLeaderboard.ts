@@ -103,20 +103,28 @@ export async function fetchOwnDailyEntry(
  * server-side -- the recorded time stays locked in forever, only who it's
  * attributed to can change. A no-op if there's no existing entry yet for
  * this date (nothing to rename), or signed out/unconfigured. */
-export async function updateLeaderboardDisplayName(date: string, displayName: string): Promise<void> {
+export async function updateLeaderboardDisplayName(date: string, displayName: string): Promise<boolean> {
   const user = auth?.currentUser;
   const col = entriesCollection(date);
-  if (!user || !col) return;
+  if (!user || !col) return true; // nothing to do -- not configured/signed out
 
   const ref = doc(col, user.uid);
   try {
     const existing = await getDoc(ref);
     if (!existing.exists()) {
-      return; // hasn't submitted a time for this date yet -- nothing to rename
+      return true; // hasn't submitted a time for this date yet -- nothing to rename
     }
     await setDoc(ref, { displayName, updatedAt: serverTimestamp() }, { merge: true });
+    return true;
   } catch (err) {
+    // Surfaced to the caller (see DailyLeaderboard.tsx) rather than only
+    // logged -- a permission-denied write here (e.g. firestore.rules not
+    // yet deployed with the "update" rule below) used to fail completely
+    // silently: the checkbox would flip, the board would re-fetch the
+    // still-unchanged entry, and the player would have no way to tell
+    // their toggle didn't actually do anything.
     console.error("[dailyLeaderboard] updateLeaderboardDisplayName failed for", date, err);
+    return false;
   }
 }
 

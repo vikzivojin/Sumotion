@@ -100,3 +100,14 @@
   text-align: center;
   border: 1px solid #e5e7eb;
 }
+
+/* Narrow (phone) viewports: AccountBadge shrinks and moves closer to the
+   top edge here too (see its own media query), so this needs to follow
+   it up to keep sitting just below it instead of drifting into the
+   title's space below. */
+@media (max-width: 600px) {
+  .options-menu {
+    top: 3.5rem;
+    right: 0.6rem;
+  }
+}

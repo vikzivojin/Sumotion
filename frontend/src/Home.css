@@ -10,6 +10,18 @@
   box-sizing: border-box;
 }
 
+/* RankBadge/AccountBadge (and, on this page, the options-menu "..."
+   button just below AccountBadge) are all position: fixed in the
+   corners -- on a narrow phone they're wide/tall enough relative to the
+   viewport to otherwise sit right on top of the title below. Pushing the
+   title (and everything after it) down clears all three, since none of
+   them move when the page scrolls back to the top. */
+@media (max-width: 600px) {
+  .home {
+    padding-top: 7rem;
+  }
+}
+
 .home__title {
   font-size: 4.2rem;
   font-weight: 800;
