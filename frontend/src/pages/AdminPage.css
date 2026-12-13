@@ -107,6 +107,14 @@
   font-size: 1.25rem;
 }
 
+.admin-page__subheading {
+  margin: 1.75rem 0 0.75rem;
+  font-size: 0.95rem;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
 .admin-page__played-controls {
   display: flex;
   align-items: center;

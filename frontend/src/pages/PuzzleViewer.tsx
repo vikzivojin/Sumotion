@@ -19,6 +19,9 @@ import {
 import { computeRankStatus } from "../lib/rank";
 import { syncProgressNow } from "../lib/cloudProgress";
 import { recordCompletion } from "../lib/completionLog";
+import { hasSeenTutorial, markTutorialSeen } from "../lib/tutorial";
+import { PuzzleTutorialModal } from "../components/PuzzleTutorialModal";
+import { bumpGuestProgress, recordDailyPresence } from "../lib/dailyPresence";
 import { useScore } from "../hooks/useScore";
 import "./PuzzleViewer.css";
 
@@ -162,7 +165,19 @@ function PuzzleViewerInner({
     () => values.every((v, i) => v === puzzle.solution[i]),
     [values, puzzle]
   );
-  const { seconds, display: timerDisplay } = useTimer(completed, restoredRef.current?.seconds ?? 0);
+
+  // Only ever true for a shape's very first level, and only until the
+  // tutorial's "Let's start" is clicked (see lib/tutorial.ts) -- gates
+  // the timer below the same way `completed` already does, and the
+  // PuzzleTutorialModal rendered further down.
+  const [tutorialOpen, setTutorialOpen] = useState(
+    () => level === 1 && !hasSeenTutorial(shape)
+  );
+
+  const { seconds, display: timerDisplay } = useTimer(
+    completed || tutorialOpen,
+    restoredRef.current?.seconds ?? 0
+  );
 
   // The chaos-game color produced by *this* completion -- captured once,
   // right when the point is added, so the popup's heading always reflects
@@ -208,6 +223,8 @@ function PuzzleViewerInner({
       clearProgress(shape, level);
       syncProgressNow();
       recordCompletion(shape);
+      recordDailyPresence();
+      bumpGuestProgress(shape, level + 1);
     }
   }, [completed, shape, level]);
 
@@ -398,6 +415,17 @@ function PuzzleViewerInner({
             Hint
           </button>
         </div>
+      )}
+
+      {tutorialOpen && (
+        <PuzzleTutorialModal
+          shape={shape}
+          accentColor={accentColor}
+          onStart={() => {
+            markTutorialSeen(shape);
+            setTutorialOpen(false);
+          }}
+        />
       )}
 
       {!completed && (

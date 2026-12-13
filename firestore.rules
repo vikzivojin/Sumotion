@@ -68,5 +68,57 @@ service cloud.firestore {
         && request.resource.data.completedAt is timestamp;
       allow update, delete: if false;
     }
+
+    // One document per (Eastern calendar day, kind, identity) -- "kind"
+    // is "account" (keyed by Firebase uid) or "guest" (keyed by a random
+    // id the browser generated for itself, see lib/deviceId.ts) -- marking
+    // that identity completed at least one puzzle that day, plus its
+    // current level in each shape. Powers the admin page's daily unique-
+    // player counts (split account vs. guest) and, together with
+    // stats/guestProgress below, makes a signed-out player's progress
+    // visible at all -- otherwise it's invisible the moment they don't
+    // sign in. No name/email captured for guests; "key" has no link to
+    // anything else. Deliberately open to signed-out writes (that's the
+    // whole point), but an "account" row can only ever be written by the
+    // account it claims to be, and the doc id must match its own claimed
+    // identity so one guest can't masquerade as another's key/date.
+    match /dailyPresence/{id} {
+      allow read: if request.auth != null
+        && request.auth.uid in ["CN8SUjufEkTkIlsOAZ1h3lQHfCR2"];
+      allow create, update: if request.resource.data.date is string
+        && request.resource.data.kind in ["account", "guest"]
+        && request.resource.data.key is string
+        && id == (request.resource.data.date + "_" + request.resource.data.kind + "_" + request.resource.data.key)
+        && (request.resource.data.kind == "guest"
+            || (request.auth != null && request.auth.uid == request.resource.data.key))
+        && request.resource.data.levels.triangle is int
+        && request.resource.data.levels.square is int
+        && request.resource.data.levels.hexagon is int;
+      allow delete: if false;
+    }
+
+    // A single shared document: the furthest level any *signed-out*
+    // player has ever reached in each shape (see lib/dailyPresence.ts's
+    // bumpGuestProgress). Not tied to any one guest's identity -- just a
+    // running high-water mark, so the person running the site can tell
+    // when guests are approaching the end of prepared puzzle content for
+    // a shape even though no individual guest ever signs in. Writable by
+    // anyone (there's no identity to check against), but each shape's
+    // value can only ever move up, never down -- enforced here, not just
+    // trusted on the client.
+    match /stats/guestProgress {
+      allow read: if request.auth != null
+        && request.auth.uid in ["CN8SUjufEkTkIlsOAZ1h3lQHfCR2"];
+      allow create: if request.resource.data.triangle is int
+        && request.resource.data.square is int
+        && request.resource.data.hexagon is int;
+      allow update: if request.resource.data.triangle is int
+        && request.resource.data.square is int
+        && request.resource.data.hexagon is int
+        && request.resource.data.triangle >= resource.data.triangle
+        && request.resource.data.square >= resource.data.square
+        && request.resource.data.hexagon >= resource.data.hexagon;
+      allow delete: if false;
+    }
   }
 }

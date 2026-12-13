@@ -1,0 +1,14 @@
+.puzzle-grid-preview {
+  width: 100%;
+  max-width: 220px;
+  margin: 0 auto;
+}
+
+.puzzle-grid-preview .puzzle-grid {
+  max-width: 220px;
+  pointer-events: none;
+}
+
+.puzzle-grid-preview--loading {
+  aspect-ratio: 1;
+}

@@ -1,0 +1,58 @@
+.puzzle-tutorial__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.puzzle-tutorial__modal {
+  background: #ffffff;
+  border: 2px solid;
+  border-radius: 14px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.25);
+  padding: 1.75rem 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  width: 22rem;
+  max-width: 90vw;
+  text-align: center;
+}
+
+.puzzle-tutorial__heading {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.puzzle-tutorial__actions {
+  display: flex;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.puzzle-tutorial__button {
+  flex: 1;
+  padding: 0.6rem 1rem;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.puzzle-tutorial__button--secondary {
+  background: #ffffff !important;
+  color: #374151;
+  border: 1px solid #d1d5db;
+}
+
+.puzzle-tutorial__button--secondary:hover {
+  background: #f3f4f6 !important;
+}

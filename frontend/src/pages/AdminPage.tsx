@@ -12,6 +12,12 @@ import {
   todaysDailyDate,
 } from "../lib/dailyDate";
 import { type CompletionCounts, fetchCompletionCounts } from "../lib/completionLog";
+import {
+  type GuestProgress,
+  type UniquePlayerCounts,
+  fetchGuestProgress,
+  fetchUniquePlayerCounts,
+} from "../lib/dailyPresence";
 import "./AdminPage.css";
 
 type Granularity = "day" | "month" | "year";
@@ -58,6 +64,13 @@ export function AdminPage() {
   const [counts, setCounts] = useState<CompletionCounts | null>(null);
   const [countsError, setCountsError] = useState<string | null>(null);
   const [countsLoading, setCountsLoading] = useState(false);
+
+  const [uniqueCounts, setUniqueCounts] = useState<UniquePlayerCounts | null>(null);
+  const [uniqueCountsError, setUniqueCountsError] = useState<string | null>(null);
+
+  const [guestProgress, setGuestProgress] = useState<GuestProgress | null>(null);
+  const [guestProgressError, setGuestProgressError] = useState<string | null>(null);
+  const [guestProgressLoading, setGuestProgressLoading] = useState(false);
 
   const admin = isAdminUid(user?.uid);
 
@@ -107,10 +120,50 @@ export function AdminPage() {
       .finally(() => {
         if (!cancelled) setCountsLoading(false);
       });
+
+    setUniqueCountsError(null);
+    fetchUniquePlayerCounts(playedDate, granularity)
+      .then((data) => {
+        if (cancelled) return;
+        setUniqueCounts(data);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setUniqueCountsError(
+          err instanceof Error ? err.message : "Failed to load unique player counts."
+        );
+      });
     return () => {
       cancelled = true;
     };
   }, [admin, playedDate, granularity]);
+
+  // Not date-scoped -- a single running high-water mark (see
+  // lib/dailyPresence.ts's bumpGuestProgress), fetched once rather than
+  // re-fetched on every date/granularity change above.
+  useEffect(() => {
+    if (!admin) return;
+    let cancelled = false;
+    setGuestProgressLoading(true);
+    setGuestProgressError(null);
+    fetchGuestProgress()
+      .then((data) => {
+        if (cancelled) return;
+        setGuestProgress(data);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setGuestProgressError(
+          err instanceof Error ? err.message : "Failed to load guest progress."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setGuestProgressLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [admin]);
 
   if (loading) {
     return (
@@ -267,6 +320,68 @@ export function AdminPage() {
             <div className="admin-page__played-stat admin-page__played-stat--daily">
               <span className="admin-page__played-value">{counts.daily}</span>
               <span className="admin-page__played-label">Daily</span>
+            </div>
+          </div>
+        )}
+
+        {/* How many distinct people played at all that day/month/year,
+            whether or not they ever signed in -- the raw counts above can
+            double- (or many-) count one player across several puzzles, so
+            this is the actual reach number, split by the one thing an
+            operator can't otherwise see: whether a guest even has an
+            account. */}
+        <h3 className="admin-page__subheading">Unique Players</h3>
+        {uniqueCountsError && (
+          <p className="admin-page__error">
+            <ErrorMessage message={uniqueCountsError} />
+          </p>
+        )}
+        {uniqueCounts && !uniqueCountsError && (
+          <div className="admin-page__played-counts">
+            <div className="admin-page__played-stat">
+              <span className="admin-page__played-value">{uniqueCounts.accounts}</span>
+              <span className="admin-page__played-label">Accounts</span>
+            </div>
+            <div className="admin-page__played-stat">
+              <span className="admin-page__played-value">{uniqueCounts.guests}</span>
+              <span className="admin-page__played-label">Guests</span>
+            </div>
+            <div className="admin-page__played-stat admin-page__played-stat--daily">
+              <span className="admin-page__played-value">{uniqueCounts.total}</span>
+              <span className="admin-page__played-label">Total</span>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="admin-page__section">
+        <h2>Guest Progress</h2>
+        <p className="admin-page__count">
+          The furthest level any signed-out player has ever reached in each shape -- the Players
+          table above only shows accounts, so this is the one place a guest closing in on the end
+          of prepared content won't go unnoticed.
+        </p>
+
+        {guestProgressLoading && <p>Loading guest progress…</p>}
+        {guestProgressError && (
+          <p className="admin-page__error">
+            <ErrorMessage message={guestProgressError} />
+          </p>
+        )}
+
+        {!guestProgressLoading && !guestProgressError && (
+          <div className="admin-page__played-counts">
+            <div className="admin-page__played-stat">
+              <span className="admin-page__played-value">{guestProgress?.triangle ?? 1}</span>
+              <span className="admin-page__played-label">Triangle</span>
+            </div>
+            <div className="admin-page__played-stat">
+              <span className="admin-page__played-value">{guestProgress?.square ?? 1}</span>
+              <span className="admin-page__played-label">Square</span>
+            </div>
+            <div className="admin-page__played-stat">
+              <span className="admin-page__played-value">{guestProgress?.hexagon ?? 1}</span>
+              <span className="admin-page__played-label">Hexagon</span>
             </div>
           </div>
         )}

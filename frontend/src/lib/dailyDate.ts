@@ -125,3 +125,22 @@ export function easternYearBounds(dateString: string): [Date, Date] {
   const end = easternMidnightUTC(y + 1, 1, 1);
   return [start, end];
 }
+
+export type DateGranularity = "day" | "month" | "year";
+
+/** Like easternDayBounds/easternMonthBounds/easternYearBounds, but
+ * returns the same [start, end) span as "YYYY-MM-DD" Eastern date
+ * strings instead of UTC instants -- for querying a Firestore field
+ * that stores the date as a string (e.g. dailyPresence's `date`) rather
+ * than a Timestamp. Zero-padded ISO date strings sort the same way
+ * lexicographically as they do chronologically, so a plain string
+ * range query (">=" start, "<" end) works correctly. */
+export function easternDateRange(dateString: string, granularity: DateGranularity): [string, string] {
+  const [start, end] =
+    granularity === "day"
+      ? easternDayBounds(dateString)
+      : granularity === "month"
+        ? easternMonthBounds(dateString)
+        : easternYearBounds(dateString);
+  return [getEasternDateString(start), getEasternDateString(end)];
+}

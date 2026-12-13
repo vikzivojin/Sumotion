@@ -1,5 +1,6 @@
 import type { ShapeKind } from "../components/ShapeIcon";
 import { storageKey } from "../hooks/useShapeLevel";
+import { tutorialStorageKey } from "./tutorial";
 import { CHAOS_STORAGE_KEY } from "./chaosGame";
 import { clearAllStoredDailyProgress } from "./dailyProgress";
 import { clearAllStoredProgress } from "./puzzleProgress";
@@ -15,6 +16,7 @@ export function clearAllProgress(): void {
   try {
     for (const shape of SHAPES) {
       window.localStorage.removeItem(storageKey(shape));
+      window.localStorage.removeItem(tutorialStorageKey(shape));
     }
     window.localStorage.removeItem(CHAOS_STORAGE_KEY);
   } catch {

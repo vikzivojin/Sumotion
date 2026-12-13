@@ -53,7 +53,7 @@ function shade(hex: string, amount: number): string {
  * the shape's plain accent color. Triangles and hexagons have 3 (their
  * "x"/"y"/"z" cube-coordinate axes), which can be hard to tell apart at a
  * glance -- so for exactly-3-direction shapes, one direction keeps the
- * plain accent color, one is rendered 15% lighter, and the last 15%
+ * plain accent color, one is rendered 35% lighter, and the last 35%
  * darker. Directions are sorted for a stable, deterministic assignment
  * (not tied to the order clues happen to appear in the puzzle data). */
 function buildDirectionColors(
@@ -65,8 +65,8 @@ function buildDirectionColors(
   if (directions.length === 3) {
     const [same, lighter, darker] = directions;
     colors[same] = accentColor;
-    colors[lighter] = shade(accentColor, 0.15);
-    colors[darker] = shade(accentColor, -0.15);
+    colors[lighter] = shade(accentColor, 0.35);
+    colors[darker] = shade(accentColor, -0.35);
   } else {
     for (const direction of directions) {
       colors[direction] = accentColor;

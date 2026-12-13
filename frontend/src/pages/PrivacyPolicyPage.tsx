@@ -33,8 +33,15 @@ export function PrivacyPolicyPage() {
           <strong>Gameplay data.</strong> We store your puzzle progress,
           level, rank, and completion times. If you're signed in, this
           data is stored in our database (Google Firebase/Firestore) tied
-          to your account. If you're not signed in, this data is stored
-          only in your browser's local storage and is not sent to us.
+          to your account. If you're not signed in, your progress itself
+          stays only in your browser's local storage, but we do record,
+          without any name or other identifying information, that a
+          puzzle was completed on a given day and the level you've
+          reached in each puzzle type. This uses a random id generated
+          for your browser, carries no personal information, and is used
+          only in aggregate — for example, to see how many people are
+          playing and to know when we need to prepare more puzzle
+          content — never to build a profile of you.
         </p>
         <p>
           <strong>Leaderboard data.</strong> If you submit a daily puzzle

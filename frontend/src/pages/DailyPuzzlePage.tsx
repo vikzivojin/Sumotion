@@ -21,6 +21,7 @@ import { computeRankStatus } from "../lib/rank";
 import { syncProgressNow } from "../lib/cloudProgress";
 import { addChaosPoint } from "../lib/chaosGame";
 import { recordCompletion } from "../lib/completionLog";
+import { recordDailyPresence } from "../lib/dailyPresence";
 import { fetchOwnDailyEntry, submitDailyTime } from "../lib/dailyLeaderboard";
 import "./PuzzleViewer.css";
 import "./DailyPuzzle.css";
@@ -234,6 +235,7 @@ function DailyPuzzleInner({
         }
         syncProgressNow();
         recordCompletion("daily");
+        recordDailyPresence();
 
         // Waits for the submission to land before revealing the
         // leaderboard panel (which immediately turns around and asks
